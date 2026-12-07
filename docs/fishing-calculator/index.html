@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Calculate BitCraft lakefish and oceanfish yields and plan your bait or chum.">
+  <title>BitCraft Fishing Calculator</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="presets.js"></script>
+  <script defer src="calculator.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div class="brand">BitCraft <span>/</span> Fishing</div>
+      <h1>Fishing Yield Calculator</h1>
+      <p>Estimate your catch per school and the bait or chum you’ll need to reach your goal.</p>
+    </header>
+    <div class="layout">
+      <section class="panel setup" aria-labelledby="setup-heading">
+        <h2 id="setup-heading">Fishing setup</h2>
+        <fieldset>
+          <legend>Water type</legend>
+          <div class="switch">
+            <input id="lake" name="water" type="radio" value="lake" checked>
+            <label for="lake">Lakefish</label>
+            <input id="ocean" name="water" type="radio" value="ocean">
+            <label for="ocean">Oceanfish</label>
+          </div>
+        </fieldset>
+        <label for="fish">Fish preset</label>
+        <select id="fish"></select>
+        <div class="pair">
+          <div>
+            <label for="duration">Active duration</label>
+            <div class="with-unit"><input id="duration" type="number" min="0" step="any"><span>min</span></div>
+          </div>
+          <div>
+            <label for="chance">Drop chance per roll</label>
+            <div class="with-unit"><input id="chance" type="number" min="0" max="100" step="any"><span>%</span></div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <label for="rod">Rod preset</label>
+        <select id="rod"><option value="">Custom power</option></select>
+        <div class="pair">
+          <div>
+            <label for="power">Effective power</label>
+            <div class="with-unit"><input id="power" type="number" min="0" step="any" value="20"><span>per swing</span></div>
+          </div>
+          <div>
+            <label for="speed">Swing time</label>
+            <div class="with-unit"><input id="speed" type="number" min="0" step="any" value="1.6"><span>sec</span></div>
+          </div>
+        </div>
+        <p class="hint">Rod presets fill base power. Enter your actual power and swing time to account for gear or buffs.</p>
+      </section>
+      <div class="results">
+        <section class="panel yield" aria-labelledby="yield-heading">
+          <div class="result-header">
+            <h2 id="yield-heading">Expected catch</h2>
+            <span class="pill" id="species"></span>
+          </div>
+          <div class="lead-number" aria-live="polite"><strong id="yield-value">—</strong><span id="yield-unit"></span></div>
+          <p id="input-message" class="error" role="status" hidden></p>
+          <dl class="metrics">
+            <div><dt>Completed swings</dt><dd id="swings">—</dd></div>
+            <div><dt>Fish per swing</dt><dd id="per-swing">—</dd></div>
+            <div><dt>Chance per swing</dt><dd id="swing-chance">—</dd><small>At least one fish</small></div>
+          </dl>
+        </section>
+        <section class="panel goal" aria-labelledby="goal-heading">
+          <h2 id="goal-heading">Plan a catch goal</h2>
+          <label for="target">Target fish</label>
+          <div class="with-unit"><input id="target" type="number" min="1" step="1" value="100"><span>fish</span></div>
+          <dl class="goal-results" aria-live="polite">
+            <div><dt>Average spent</dt><dd id="average-cost">—</dd></div>
+            <div><dt>Average schools</dt><dd id="average-schools">—</dd></div>
+          </dl>
+          <p class="hint" id="goal-note">Each new school costs a full activation. Your last school can end when you reach the goal.</p>
+        </section>
+      </div>
+    </div>
+    <details class="method">
+      <summary>How the estimates work</summary>
+      <p>Each completed swing makes one drop roll per effective point of power. The calculator uses whole swings and supports fractional power as an average across swings. The catch covers the selected school’s regular fish.</p>
+      <p>The target estimate counts every school you start, including the last one. It assumes independent rolls and that you can keep fishing each school at the same pace. Bait is spent in batches of 10. One ocean activation uses one chum.</p>
+      <p>Presets use the November 27, 2026 game-data snapshot. The default swing time is 1.6 seconds before speed modifiers. <a href="https://github.com/BitCraftToolBox/BitCraft_GameData/tree/9cff7569236c323aed878a725e0aa6b813099c00/static">Game data</a> · <a href="https://w.atwiki.jp/bitcraftonlinejp/pages/99.html">School timers and activation costs</a></p>
+    </details>
+  </main>
+</body>
+</html>
