@@ -1,4 +1,22 @@
 // BitCraftToolBox game data snapshot: 9cff7569236c323aed878a725e0aa6b813099c00 (2026-11-27).
+const shellPresets = [
+  { shells: "Crushed Rough Shells", fish: "Briny Guppi" },
+  { shells: "Crushed Simple Shells", fish: "Muddy Guppi" },
+  { shells: "Crushed Sturdy Shells", fish: "Greenhorn Guppi" },
+  { shells: "Crushed Fine Shells", fish: "Azure Minni" },
+  { shells: "Crushed Exquisite Shells", fish: "Rocky Minni" },
+  { shells: "Crushed Peerless Shells", fish: "Vibrant Nano" },
+  { shells: "Crushed Ornate Shells", fish: "Mossy Nano" },
+  { shells: "Crushed Pristine Shells", fish: "Murky Chub" },
+  { shells: "Crushed Magnificent Shells", fish: "Abyssal Rasbi" },
+  { shells: "Crushed Flawless Shells", fish: "Divine Tetra" },
+];
+
+const fleeingSpawnRates = [
+  0.0026, 0.002184, 0.001898, 0.001677, 0.001521,
+  0.001391, 0.001274, 0.001183, 0.001118, 0.00104,
+];
+
 const fishPresets = {
   "lake": [
     {

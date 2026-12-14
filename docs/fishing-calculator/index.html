@@ -3,18 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Calculate BitCraft lakefish and oceanfish yields and plan your bait or chum.">
+  <meta name="description" content="Calculate BitCraft fishing yields, plan your bait or chum, and estimate the baitfish needed for crushed shells.">
   <title>BitCraft Fishing Calculator</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="presets.js"></script>
   <script defer src="calculator.js"></script>
+  <script defer src="fish-oil.js"></script>
 </head>
 <body>
   <main>
     <header class="page-header">
       <div class="brand">BitCraft <span>/</span> Fishing</div>
       <h1>Fishing Yield Calculator</h1>
-      <p>Estimate your catch per school and the bait or chum you’ll need to reach your goal.</p>
+      <p>Plan your catch, bait or chum, and how many fish to process for oil or crushed shells.</p>
     </header>
     <div class="layout">
       <section class="panel setup" aria-labelledby="setup-heading">
@@ -30,6 +31,13 @@
         </fieldset>
         <label for="fish">Fish preset</label>
         <select id="fish"></select>
+        <div id="ocean-mode-field" class="mode-field" hidden>
+          <label for="ocean-mode">Ocean fishing mode</label>
+          <select id="ocean-mode">
+            <option value="passive">Passive · school only</option>
+            <option value="active">Active · school and fleeing fish</option>
+          </select>
+        </div>
         <div class="pair">
           <div>
             <label for="duration">Active duration</label>
@@ -64,14 +72,15 @@
           <div class="lead-number" aria-live="polite"><strong id="yield-value">—</strong><span id="yield-unit"></span></div>
           <p id="input-message" class="error" role="status" hidden></p>
           <dl class="metrics">
-            <div><dt>Completed swings</dt><dd id="swings">—</dd></div>
+            <div><dt id="swings-label">Completed swings</dt><dd id="swings">—</dd></div>
             <div><dt>Fish per swing</dt><dd id="per-swing">—</dd></div>
-            <div><dt>Chance per swing</dt><dd id="swing-chance">—</dd><small>At least one fish</small></div>
+            <div><dt id="swing-chance-label">Chance per swing</dt><dd id="swing-chance">—</dd><small>At least one regular fish</small></div>
           </dl>
+          <p class="hint" id="ocean-yield-breakdown" hidden></p>
         </section>
         <section class="panel goal" aria-labelledby="goal-heading">
           <h2 id="goal-heading">Plan a catch goal</h2>
-          <label for="target">Target fish</label>
+          <label for="target" id="target-label">Target fish</label>
           <div class="with-unit"><input id="target" type="number" min="1" step="1" value="100"><span>fish</span></div>
           <dl class="goal-results" aria-live="polite">
             <div><dt>Average spent</dt><dd id="average-cost">—</dd></div>
@@ -81,10 +90,115 @@
         </section>
       </div>
     </div>
+    <section class="panel goal oil" aria-labelledby="oil-heading">
+      <h2 id="oil-heading">Fish Oil Optimizer</h2>
+      <div class="pair oil-inputs">
+        <div>
+          <label for="oil-tier">Oil tier</label>
+          <select id="oil-tier"></select>
+        </div>
+        <div>
+          <label for="oil-target">Target fish oil</label>
+          <input id="oil-target" type="number" min="1" step="1" value="100">
+        </div>
+        <div>
+          <label for="oil-basis">Planning basis</label>
+          <select id="oil-basis">
+            <option value="average">Average yields</option>
+            <option value="confidence">Conservative 90% plan</option>
+          </select>
+        </div>
+      </div>
+      <div class="pair oil-inputs">
+        <div>
+          <label for="oil-ocean-mode">Ocean fishing mode</label>
+          <select id="oil-ocean-mode">
+            <option value="passive">Passive · school only</option>
+            <option value="active">Active · school and fleeing fish</option>
+          </select>
+        </div>
+        <div>
+          <label for="oil-station-time">Station action time</label>
+          <div class="with-unit"><input id="oil-station-time" type="number" min="0" step="any" value="1.6"><span>sec</span></div>
+        </div>
+        <div>
+          <label for="oil-station-power">Station power per action</label>
+          <input id="oil-station-power" type="number" min="0" step="any" placeholder="Use fishing power">
+        </div>
+      </div>
+      <p class="hint">Starts with matching bait and zero fish, filets, oil, or chum. Uses the effective power and swing time from Fishing setup.</p>
+      <p class="oil-summary" id="oil-comparison" role="status"></p>
+      <div class="oil-routes" id="oil-plan">
+        <section class="oil-route" aria-labelledby="oil-lake-heading">
+          <h3 id="oil-lake-heading">Lake fishing</h3>
+          <p id="oil-lake-catch"></p>
+          <dl class="goal-results">
+            <div><dt>Fishing time</dt><dd id="oil-lake-time">—</dd></div>
+            <div><dt>Bait at average catch</dt><dd id="oil-lake-bait">—</dd></div>
+            <div><dt>Lake schools at average catch</dt><dd id="oil-lake-schools">—</dd></div>
+            <div><dt>Expected filets</dt><dd id="oil-filets">—</dd></div>
+            <div><dt>Expected lake oil</dt><dd id="oil-lake-yield">—</dd></div>
+          </dl>
+          <button type="button" class="oil-transfer" id="oil-transfer">Use lake catch goal</button>
+        </section>
+        <section class="oil-route" aria-labelledby="oil-ocean-heading">
+          <h3 id="oil-ocean-heading">Chum and ocean fishing</h3>
+          <p id="oil-ocean-catch"></p>
+          <dl class="goal-results">
+            <div><dt>Chum to craft and use</dt><dd id="oil-chum">—</dd></div>
+            <div><dt>Filets and bait for chum</dt><dd id="oil-chum-inputs">—</dd></div>
+            <div><dt>Fishing time</dt><dd id="oil-ocean-time">—</dd></div>
+            <div><dt>Oil still needed after lake fishing</dt><dd id="oil-ocean-goal">—</dd></div>
+          </dl>
+        </section>
+        <section class="oil-route oil-work" aria-labelledby="oil-work-heading">
+          <h3 id="oil-work-heading">Crafting effort and station time</h3>
+          <div class="oil-work-scroll" tabindex="0" role="region" aria-label="Station work comparison">
+            <table>
+              <thead>
+                <tr><th scope="col">Task</th><th scope="col">Plan effort</th><th scope="col">Plan time</th><th scope="col">Lake-only time</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Process lakefish</th><td id="oil-lake-effort">—</td><td id="oil-lake-processing-time">—</td><td id="oil-lake-only-processing-time">—</td></tr>
+                <tr><th scope="row">Craft chum</th><td id="oil-chum-effort">—</td><td id="oil-chum-crafting-time">—</td><td>—</td></tr>
+                <tr><th scope="row">Process regular oceanfish</th><td id="oil-ocean-effort">—</td><td id="oil-ocean-processing-time">—</td><td>—</td></tr>
+              </tbody>
+              <tfoot>
+                <tr><th scope="row">Total station work</th><td id="oil-total-effort">—</td><td id="oil-total-station-time">—</td><td id="oil-lake-only-station-time">—</td></tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="hint" id="oil-effort-note"></p>
+        </section>
+      </div>
+      <p class="hint" id="oil-plan-note"></p>
+    </section>
+    <section class="panel goal shells" aria-labelledby="shells-heading">
+      <h2 id="shells-heading">Crushed Shells</h2>
+      <div class="pair">
+        <div>
+          <label for="shell-tier">Shell tier</label>
+          <select id="shell-tier"></select>
+        </div>
+        <div>
+          <label for="shell-target">Target shells</label>
+          <input id="shell-target" type="number" min="1" max="1000000" step="1" value="10">
+        </div>
+      </div>
+      <p class="hint" id="shell-recipe"></p>
+      <dl class="goal-results shell-results" aria-live="polite">
+        <div><dt>Minimum baitfish</dt><dd id="shell-minimum">—</dd></div>
+        <div><dt>Average baitfish</dt><dd id="shell-average">—</dd></div>
+        <div><dt>Baitfish for 90% chance</dt><dd id="shell-budget">—</dd></div>
+      </dl>
+      <p class="hint" id="shell-note" role="status"></p>
+    </section>
     <details class="method">
       <summary>How the estimates work</summary>
-      <p>Each completed swing makes one drop roll per effective point of power. The calculator uses whole swings and supports fractional power as an average across swings. The catch covers the selected school’s regular fish.</p>
+      <p>Each school swing makes one regular drop roll per effective point of power. Passive ocean fishing spends every swing at the school. Active fishing catches every fleeing fish as it appears, then resumes school fishing. Each chase catch takes one swing, with no travel time. A chase started before the school expires can finish afterward.</p>
       <p>The target estimate counts every school you start, including the last one. It assumes independent rolls and that you can keep fishing each school at the same pace. Bait is spent in batches of 10. One ocean activation uses one chum.</p>
+      <p>The shell estimate counts one processing attempt per baitfish. Each attempt independently has a 10% chance of yielding one shell. The 90% estimate is the smallest whole number of baitfish that gives at least a 90% chance of reaching the shell target.</p>
+      <p>The optimizer varies the number of chummed schools and finds the lake catch needed to cover both the recipe’s filets and the oil the ocean route leaves to the lake. Average plans can stop partway through the last ocean school. The conservative 90% plan uses full ocean schools and allows for both lake processing and ocean yield variation, conditional on catching the stated number of lakefish. Station time is recipe effort divided by station power, multiplied by action time. Station power defaults to fishing power. Fleeing fish convert in inventory with no recipe timer. Estimates include baiting and chumming and exclude manual inventory handling, travel, and station setup. <a href="https://bitcraftonline.com/news/patch-notes-the-big-catch">Fishing mechanics</a> · <a href="https://github.com/BitCraftToolBox/BitCraft_GameData/blob/9cff7569236c323aed878a725e0aa6b813099c00/static/crafting_recipe_desc.json">Station recipes</a></p>
       <p>Presets use the November 27, 2026 game-data snapshot. The default swing time is 1.6 seconds before speed modifiers. <a href="https://github.com/BitCraftToolBox/BitCraft_GameData/tree/9cff7569236c323aed878a725e0aa6b813099c00/static">Game data</a> · <a href="https://w.atwiki.jp/bitcraftonlinejp/pages/99.html">School timers and activation costs</a></p>
     </details>
   </main>

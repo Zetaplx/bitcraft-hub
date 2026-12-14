@@ -6,7 +6,7 @@ Calculators and tools for BitCraft.
 
 ## Apps
 
-- [Fishing Yield Calculator](https://zetaplx.github.io/bitcraft-hub/fishing-calculator/) — Estimate fish per baited or chummed school and plan how much bait or chum a target catch will take.
+- [Fishing Yield Calculator](https://zetaplx.github.io/bitcraft-hub/fishing-calculator/) — Estimate fishing yields, plan bait and chum, and find how much fishing and crafting you need for fish oil or crushed shells.
 - [Fourth Landing Brick Supply Calculator](https://zetaplx.github.io/bitcraft-hub/brick-supply-calculator/) — Plan brick donations and calculate the materials needed for a supply target. [Original project](https://github.com/Zetaplx/BCRC).
 - [Hex Layout Painter](https://zetaplx.github.io/bitcraft-hub/hex-layout-painter/) — Plan on overlapping large and small hex grids with editable layers, reusable stamps, and layout saves.
 

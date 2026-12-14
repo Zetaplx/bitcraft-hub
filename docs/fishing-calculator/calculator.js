@@ -13,6 +13,8 @@ const speed = byId("speed");
 const target = byId("target");
 const message = byId("input-message");
 const goalNote = byId("goal-note");
+const oceanMode = byId("ocean-mode");
+const oilOceanMode = byId("oil-ocean-mode");
 const tierName = (tier) => "T" + tier;
 const quantityFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const detailFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 });
@@ -34,8 +36,7 @@ function chooseFish() {
   update();
 }
 
-function selectWater() {
-  const tierIndex = fish.options.length ? fish.value : "0";
+function selectWater(tierIndex = fish.options.length ? fish.value : "0") {
   fish.replaceChildren(...fishPresets[water].map(({ tier, name }, index) => (
     new Option(tierName(tier) + " · " + name, index)
   )), new Option("Custom fish", ""));
@@ -77,6 +78,98 @@ document.querySelectorAll('[name="water"]').forEach((option) => {
   });
 });
 [duration, chance, power, speed, target].forEach((input) => input.addEventListener("input", update));
+[oceanMode, oilOceanMode].forEach((input) => input.addEventListener("change", () => {
+  oceanMode.value = oilOceanMode.value = input.value;
+  update();
+}));
+
+const chaseReach = [1, 0.5, 0.25, 0.125, 0.0625];
+const chaseLengthWeights = [0.5, 0.25, 0.125, 0.0625, 0.0625];
+const maxActiveSwings = 100000;
+
+function rewardMoments(yields) {
+  let mean = 0;
+  let second = 0;
+  for (const [amount, probability] of yields) {
+    mean += amount * probability;
+    second += amount * amount * probability;
+  }
+  return { mean, variance: Math.max(0, second - mean * mean) };
+}
+
+function activeOceanSchool(swings, effectivePower, tier, fishChance, oilYields) {
+  if (swings > maxActiveSwings) return null;
+  const basePower = Math.floor(effectivePower);
+  const fraction = effectivePower - basePower;
+  const powerWeights = fraction === 0 ? [[basePower, 1]] : [[basePower, 1 - fraction], [basePower + 1, fraction]];
+  const spawnRate = fleeingSpawnRates[tier - 1];
+  const regularOil = oilYields ? rewardMoments(oilYields.regular) : { mean: 0, variance: 0 };
+  const chaseOil = [{ mean: 0, variance: 0 }];
+  for (const yields of oilYields?.fleeing ?? []) {
+    const last = chaseOil.at(-1);
+    const reward = rewardMoments(yields);
+    chaseOil.push({ mean: last.mean + reward.mean, variance: last.variance + reward.variance });
+  }
+
+  const outcomes = [];
+  let spawnChance = 0;
+  for (const [damage, weight] of powerWeights) {
+    const spawn = Math.min(1, spawnRate * damage);
+    spawnChance += weight * spawn;
+    const chanceByLength = [1 - spawn, ...chaseLengthWeights.map((chance) => chance * spawn)];
+    chanceByLength.forEach((chance, length) => {
+      if (chance === 0) return;
+      const reward = chaseOil[length] ?? chaseOil[0];
+      outcomes.push({
+        probability: chance * weight,
+        actions: 1 + length,
+        mean: reward.mean + damage * fishChance * regularOil.mean,
+        variance: reward.variance + damage * fishChance
+          * (regularOil.variance + (1 - fishChance) * regularOil.mean ** 2),
+      });
+    });
+  }
+
+  // A school swing can commit up to five more actions to a chase.
+  // A chase already started contributes its full catch after the timer expires.
+  const window = 7;
+  const schoolSwings = new Float64Array(window);
+  const oil = new Float64Array(window);
+  const second = new Float64Array(window);
+  for (let slots = 1; slots <= swings; slots++) {
+    let swingMean = 1;
+    let oilMean = 0;
+    let oilSecond = 0;
+    for (const outcome of outcomes) {
+      const remaining = slots - outcome.actions;
+      const previous = remaining > 0 ? remaining % window : 0;
+      const previousSwings = remaining > 0 ? schoolSwings[previous] : 0;
+      const previousOil = remaining > 0 ? oil[previous] : 0;
+      const previousSecond = remaining > 0 ? second[previous] : 0;
+      swingMean += outcome.probability * previousSwings;
+      oilMean += outcome.probability * (outcome.mean + previousOil);
+      oilSecond += outcome.probability * (
+        outcome.variance + outcome.mean ** 2 + 2 * outcome.mean * previousOil + previousSecond
+      );
+    }
+    const slot = slots % window;
+    schoolSwings[slot] = swingMean;
+    oil[slot] = oilMean;
+    second[slot] = oilSecond;
+  }
+  const slot = swings % window;
+  const regularSwings = schoolSwings[slot];
+  const fleeing = chaseReach.map((reach) => regularSwings * spawnChance * reach);
+  return {
+    regularSwings,
+    regularFish: regularSwings * effectivePower * fishChance,
+    fleeing,
+    totalSwings: regularSwings + fleeing.reduce((sum, count) => sum + count, 0),
+    spawnChance,
+    oil: oil[slot],
+    oilVariance: Math.max(0, second[slot] - oil[slot] ** 2),
+  };
+}
 
 function calculateSchool(minutes, seconds, averagePower, probability) {
   const availableSwings = minutes * 60 / seconds;
@@ -176,6 +269,47 @@ function show(id, value) {
   byId(id).textContent = value;
 }
 
+function trialsFor90Percent(goal, probability) {
+  if (probability === 1) return goal;
+  let lower = goal - 1;
+  let upper = Math.ceil(goal / probability);
+  while (shortfallProbability(upper, goal, probability) > 0.1) {
+    lower = upper;
+    upper *= 2;
+  }
+  while (upper - lower > 1) {
+    const trials = Math.floor((lower + upper) / 2);
+    if (shortfallProbability(trials, goal, probability) <= 0.1) {
+      upper = trials;
+    } else {
+      lower = trials;
+    }
+  }
+  return upper;
+}
+
+const shellTier = byId("shell-tier");
+const shellTarget = byId("shell-target");
+const shellDropChance = 0.1;
+shellTier.replaceChildren(...shellPresets.map(({ shells }, index) =>
+  new Option(tierName(index + 1) + " · " + shells, index)
+));
+
+function updateShells() {
+  const recipe = shellPresets[Number(shellTier.value)];
+  show("shell-recipe", "Process " + recipe.fish + " at a Fishing Station for a 10% chance of one shell per fish.");
+
+  const goal = shellTarget.valueAsNumber;
+  const valid = Number.isSafeInteger(goal) && shellTarget.validity.valid;
+  const average = goal / shellDropChance;
+  show("shell-minimum", valid ? format(goal) : "—");
+  show("shell-average", valid ? format(average) : "—");
+  show("shell-budget", valid ? format(trialsFor90Percent(goal, shellDropChance)) : "—");
+  show("shell-note", valid
+    ? "There’s no guaranteed maximum. Use the 90% estimate to plan how many baitfish to process."
+    : "Enter a whole number from 1 to " + format(Number(shellTarget.max)) + ".");
+}
+
 function update() {
   const config = activation[water];
   const minutes = duration.valueAsNumber;
@@ -187,13 +321,31 @@ function update() {
     && minutes >= 0 && seconds > 0 && effectivePower >= 0 && probability >= 0 && probability <= 1;
   const result = valid ? calculateSchool(minutes, seconds, effectivePower, probability) : null;
   const supported = result && Number.isSafeInteger(result.rolls) && Number.isSafeInteger(result.swings);
+  const oceanPreset = water === "ocean" && selectedPreset;
+  const active = oceanPreset && oceanMode.value === "active";
+  const activeSchool = active && supported
+    ? activeOceanSchool(result.swings, effectivePower, selectedPreset.tier, probability) : null;
+  const fleeingTotal = activeSchool?.fleeing.reduce((sum, count) => sum + count, 0) ?? 0;
+  const estimated = active ? activeSchool : supported;
+  const fishPerSchool = active ? (activeSchool?.regularFish ?? 0) + fleeingTotal : result?.yield;
+  const swings = active ? activeSchool?.totalSwings : result?.swings;
+  byId("ocean-mode-field").hidden = !oceanPreset;
+  byId("ocean-yield-breakdown").hidden = !activeSchool;
+  if (activeSchool) {
+    show("ocean-yield-breakdown", format(activeSchool.regularFish) + " regular and " + format(fleeingTotal)
+      + " fleeing fish per chum. An eligible school swing has a " + format(activeSchool.spawnChance * 100)
+      + "% chance to trigger a chase.");
+  }
   show("species", selectedPreset ? tierName(selectedPreset.tier) + " · " + selectedPreset.name : "Custom fish");
-  show("yield-unit", "fish per " + config.school + " / " + config.cost + " " + config.item);
-  show("yield-value", supported ? format(result.yield) : "—");
-  show("swings", supported ? format(result.swings) : "—");
-  show("per-swing", supported ? format(result.perSwing) : "—");
-  show("swing-chance", supported ? format(result.swingChance * 100) + "%" : "—");
-  message.hidden = !!supported;
+  show("yield-unit", (active ? "total fish" : "fish") + " per " + config.school + " / " + config.cost + " " + config.item);
+  show("yield-value", estimated ? format(fishPerSchool) : "—");
+  show("swings-label", active ? "Average total swings" : "Completed swings");
+  show("swings", estimated ? format(swings) : "—");
+  show("per-swing", estimated ? format(active ? fishPerSchool / (swings || 1) : result.perSwing) : "—");
+  show("swing-chance-label", active ? "Chance per school swing" : "Chance per swing");
+  show("swing-chance", estimated ? format(result.swingChance * 100) + "%" : "—");
+  show("target-label", active ? "Target regular fish" : "Target fish");
+  message.hidden = !!estimated;
   message.textContent = valid
     ? "Enter values that produce a smaller number of swings and rolls."
     : "Enter a positive swing time, nonnegative duration and power, and a chance from 0% to 100%.";
@@ -202,9 +354,13 @@ function update() {
   let average = null;
   if (!Number.isSafeInteger(goal) || goal < 1) {
     note = "Enter a positive whole number of fish.";
-  } else if (supported && result.yield === 0) {
+  } else if (estimated && (active ? activeSchool.regularFish : result.yield) === 0) {
     note = "This setup has zero expected catch, so the goal has no finite bait cost.";
-  } else if (supported) {
+  } else if (activeSchool) {
+    const regularRolls = Math.max(1, Math.round(activeSchool.regularSwings * effectivePower));
+    average = { ...expectedSchools(goal, regularRolls, probability), approximate: true };
+    note = "Chum uses the expected time left for regular fish after chasing. The Fish Oil Planner includes both catches.";
+  } else if (!active && supported) {
     average = expectedSchools(goal, result.rolls, probability);
     if (average.approximate) note = "For large inputs, the average includes an approximate allowance for the last school.";
   }
@@ -213,4 +369,15 @@ function update() {
   goalNote.textContent = note;
 }
 
+function planPresetCatch(waterType, tier, goal) {
+  water = waterType;
+  document.querySelector('[name="water"][value="' + waterType + '"]').checked = true;
+  target.value = goal;
+  selectWater(String(tier - 1));
+  target.focus();
+}
+
 selectWater();
+shellTier.addEventListener("change", updateShells);
+shellTarget.addEventListener("input", updateShells);
+updateShells();
