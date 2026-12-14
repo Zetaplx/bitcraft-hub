@@ -1,0 +1,1794 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hex Layout Painter</title>
+<style>
+:root{color-scheme:light;--ink:#183333;--muted:#526b6a;--border:#c9d8d4;--paper:#f3f7f4;--panel:#fff;--active:#195b52;--selected:#e5f1eb;--canvas:#e5eeeb;--grid:#47716f;--major:#244b48;--cursor:#112e2d}
+:root[data-theme=dark]{color-scheme:dark;--ink:#e6f4ed;--muted:#b4cbc4;--border:#395351;--paper:#101c1e;--panel:#192a2c;--active:#8fd9bf;--selected:#284743;--canvas:#13272a;--grid:#769896;--major:#c3dbd0;--cursor:#fff2ba}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1600px;margin:auto;padding:clamp(10px,2vw,24px)}
+header{margin-bottom:12px}
+h1{margin:0;font-size:clamp(1.8rem,4vw,3rem);line-height:1.1;letter-spacing:-.045em}
+p{margin:6px 0 0;color:var(--muted)}
+.workspace{display:grid;gap:8px}
+aside{display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:7px}
+aside[data-docked=false]{position:sticky;top:0;z-index:5;align-self:start}
+.toolbar-panel{position:relative}
+.toolbar-panel summary{list-style:none;cursor:pointer;border:1px solid var(--border);border-radius:7px;padding:6px 10px;white-space:nowrap}
+.toolbar-panel summary::-webkit-details-marker{display:none}
+.toolbar-panel summary::after{content:" ▾";color:var(--muted)}
+.toolbar-panel[open] summary{background:var(--selected);border-color:var(--active)}
+.panel-content{position:absolute;top:calc(100% + 5px);left:0;width:244px;padding:12px;background:var(--panel);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 28px #0004;z-index:3}
+.panel-content>section+section{margin-top:12px}
+.toolbar-end{margin-left:auto}
+.toolbar-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}
+.toolbar-divider{height:22px;width:1px;background:var(--border);margin:0 3px}
+.board-size{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.board-size label{display:grid;font-size:.81rem;gap:4px}
+.board-size input{width:100%;border:1px solid var(--border);border-radius:5px;padding:4px 6px;background:var(--paper);color:var(--ink)}
+.layer-name{display:flex;gap:6px;margin:8px 0 0}
+.layer-name input{min-width:0;flex:1;border:1px solid var(--border);border-radius:5px;padding:4px 6px;background:var(--paper);color:var(--ink);font:inherit}
+h2{margin:0 0 8px;font-size:.86rem}
+.controls{display:flex;flex-wrap:wrap;gap:6px}
+button{border:1px solid var(--border);border-radius:8px;padding:7px 10px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--active)}
+button[aria-pressed=true]{border-color:var(--active);background:var(--selected);box-shadow:0 0 0 1px var(--active)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,svg:focus-visible{outline:2px solid var(--active);outline-offset:3px}
+.palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.palette button{padding:0;min-width:22px;aspect-ratio:1;border-radius:6px;background:var(--swatch);border-color:var(--border)}
+.palette button[aria-pressed=true]{background:var(--swatch);outline:2px solid var(--active);outline-offset:1px;box-shadow:none}
+.custom-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
+.custom-slot{display:grid;justify-items:center;gap:4px}
+.custom-slot button{min-width:26px;width:100%;height:24px;padding:0;background:var(--swatch);font-size:0}
+.custom-slot button[aria-pressed=true]{background:var(--swatch);outline:2px solid var(--active);outline-offset:1px;box-shadow:none}
+.custom-slot input{width:26px;height:19px}
+.color-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px}
+.color-tools label{font-size:.8rem;color:var(--muted)}
+input[type=color]{width:30px;height:28px;padding:1px;background:var(--panel);border:1px solid var(--border);border-radius:5px;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--active);margin:2px 0 0}
+.size-label{display:flex;justify-content:space-between;gap:6px}
+.readout{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+kbd{margin-left:2px;color:var(--muted);font:inherit;font-size:.76em}
+.zoom-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#file-status:empty{display:none}
+.counters{font-size:.8rem;font-variant-numeric:tabular-nums;margin:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.canvas{min-width:0;align-self:start;border:1px solid var(--border);border-radius:14px;background:var(--panel);overflow:hidden}
+.canvas-header{padding:10px 14px;border-bottom:1px solid var(--border);font-size:.85rem;color:var(--muted)}
+#map{display:block;width:100%;height:auto;background:var(--canvas);touch-action:none;user-select:none;cursor:crosshair}
+#map[data-panning=true]{cursor:grabbing}
+#map:focus-visible{outline-offset:-4px}
+.small-line{fill:none;stroke:var(--grid);stroke-opacity:.36;stroke-width:.85}
+.large-line{fill:none;stroke:var(--major);stroke-width:2;stroke-opacity:.7}
+.highlight{fill-opacity:.32;stroke-opacity:.82;stroke-width:2;stroke-dasharray:4 2;pointer-events:none}
+#cursor{fill:none;stroke:var(--cursor);stroke-width:2.4;pointer-events:none}
+#preview{fill-opacity:.34;stroke-width:1.5;pointer-events:none}
+#selection{fill:none;stroke:var(--cursor);stroke-width:1.7;stroke-dasharray:4 2;pointer-events:none}
+#lasso-path{fill:var(--active);fill-opacity:.16;stroke:var(--cursor);stroke-width:1.6;stroke-dasharray:5 3;pointer-events:none}
+.layer-stack{display:grid;gap:5px;margin:0 0 8px;max-height:145px;overflow:auto;padding:2px}
+.layer-stack button{display:flex;justify-content:space-between;gap:8px;text-align:left}
+.layer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px}
+.layer-stack .eye{align-items:center;justify-content:center;min-width:30px;padding:3px 5px}
+.eye svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
+.eye[aria-pressed=false]{color:var(--muted)}
+.layer-stack .name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.layer-stack small{color:var(--muted);font-size:.76em}
+.brush-library{margin-top:9px}
+.brush-library>summary{cursor:pointer;color:var(--muted);font-size:.85rem}
+.brush-library select{width:100%;margin-top:5px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--ink);font:inherit}
+.brush-library #delete-brush{margin-top:5px}
+aside[data-docked=true]{display:grid;grid-template-columns:minmax(220px,1fr) minmax(245px,1.1fr) minmax(210px,1fr) minmax(185px,.88fr);gap:0;padding:0;align-items:stretch}
+aside[data-docked=true] .toolbar-actions{grid-column:1/-1;grid-row:1;margin:0;padding:8px 12px;border-bottom:1px solid var(--border)}
+aside[data-docked=true] .toolbar-panel{position:static;min-width:0;padding:10px 12px;border-right:1px solid var(--border)}
+aside[data-docked=true] .toolbar-panel[data-panel=layers]{grid-column:1}
+aside[data-docked=true] .toolbar-panel[data-panel=tools]{grid-column:2}
+aside[data-docked=true] .toolbar-panel[data-panel=color]{grid-column:3}
+aside[data-docked=true] .toolbar-panel[data-panel=canvas]{grid-column:4;grid-row:2;border-right:0;border-bottom:1px solid var(--border)}
+aside[data-docked=true] .toolbar-panel[data-panel=files]{grid-column:4;grid-row:3;border-right:0}
+aside[data-docked=true] .toolbar-panel[data-panel=layers],aside[data-docked=true] .toolbar-panel[data-panel=tools],aside[data-docked=true] .toolbar-panel[data-panel=color]{grid-row:2/4}
+aside[data-docked=true] .toolbar-panel>summary{padding:0;border:0;background:none;cursor:default;font-weight:700;letter-spacing:.01em}
+aside[data-docked=true] .toolbar-panel>summary::after{content:none}
+.toolbar-panel .brush-library>summary{padding:0;border:0;background:none;list-style:revert}
+.toolbar-panel .brush-library>summary::after{content:none}
+aside[data-docked=true] .panel-content{position:static;width:auto;padding:7px 0 0;border:0;border-radius:0;box-shadow:none}
+aside[data-docked=true] .panel-content>section+section{margin-top:10px}
+aside[data-docked=true] .panel-content h2{margin-bottom:5px;font-size:.77rem;color:var(--muted)}
+aside[data-docked=true] .panel-content button{font-size:.83rem;padding:4px 7px}
+aside[data-docked=true] .palette button{height:23px;min-width:0;aspect-ratio:auto;padding:0}
+aside[data-docked=true] .palette{grid-template-columns:repeat(5,minmax(0,1fr))}
+aside[data-docked=true] .layer-stack{max-height:92px}
+aside[data-docked=true] .toolbar-end{margin-left:auto}
+@media(max-width:1000px){
+  aside[data-docked=true]{grid-template-columns:repeat(2,minmax(0,1fr))}
+  aside[data-docked=true] .toolbar-panel:is([data-panel=layers],[data-panel=tools],[data-panel=color],[data-panel=canvas],[data-panel=files]){grid-column:auto;grid-row:auto;border-bottom:1px solid var(--border)}
+  aside[data-docked=true] .toolbar-panel:nth-of-type(even){border-right:0}
+  aside[data-docked=true] .toolbar-panel[data-panel=files]{grid-column:1/-1;border:0}
+}
+@media(max-width:700px){
+  aside{position:relative}
+  .toolbar-panel{position:static}
+  .panel-content{left:0;right:0;width:auto}
+  .palette{grid-template-columns:repeat(10,minmax(0,1fr))}
+  .toolbar-end{margin-left:0}
+}
+@media(max-width:460px){
+  aside[data-docked=true]{grid-template-columns:minmax(0,1fr)}
+  aside[data-docked=true] .toolbar-panel{border-right:0}
+}
+</style>
+<main>
+<header>
+<h1>Hex Layout Painter</h1>
+</header>
+<div class="workspace">
+<aside aria-label="Painting tools">
+<details class="toolbar-panel" data-panel="layers">
+<summary>Grid &amp; layers</summary>
+<div class="panel-content">
+<section>
+<h2 class="size-label">Hex size <kbd title="Toggle hex size with G, or tap Alt on the canvas">G / Alt</kbd></h2>
+<div class="controls" id="layers">
+<button type="button" data-layer="large" aria-pressed="true">Large hex</button>
+<button type="button" data-layer="small" aria-pressed="false">Small hex</button>
+</div>
+</section>
+<section>
+<h2 class="size-label">Layers <kbd title="Switch layer type with H, or press Tab on the canvas">H / Tab</kbd></h2>
+<div id="layer-stack" class="layer-stack" role="group" aria-label="Layers, topmost first"></div>
+<div class="controls">
+<button id="add-base" type="button">+ Base</button>
+<button id="add-highlight" type="button">+ Highlight</button>
+<button id="layer-up" type="button" aria-label="Raise selected layer">Raise</button>
+<button id="layer-down" type="button" aria-label="Lower selected layer">Lower</button>
+<button id="delete-layer" type="button">Delete</button>
+</div>
+<form id="layer-name-form" class="layer-name">
+<input id="layer-name" aria-label="Selected layer name" required>
+<button type="submit">Rename</button>
+</form>
+</section>
+</div>
+</details>
+<details class="toolbar-panel" data-panel="tools">
+<summary id="tool-menu-label">Brush</summary>
+<div class="panel-content">
+<section>
+<h2>Tool</h2>
+<div class="controls">
+<button type="button" data-tool="brush" aria-pressed="true" aria-keyshortcuts="B">Brush <kbd aria-hidden="true">B</kbd></button>
+<button type="button" data-tool="line" aria-pressed="false" aria-keyshortcuts="L">Line <kbd aria-hidden="true">L</kbd></button>
+<button type="button" data-tool="circle" aria-pressed="false" aria-keyshortcuts="C">Circle <kbd aria-hidden="true">C</kbd></button>
+<button type="button" data-tool="fill" aria-pressed="false" aria-keyshortcuts="F">Fill <kbd aria-hidden="true">F</kbd></button>
+<button type="button" data-tool="select" aria-pressed="false" aria-keyshortcuts="V">Select <kbd aria-hidden="true">V</kbd></button>
+<button type="button" data-tool="move" aria-pressed="false" aria-keyshortcuts="M">Move <kbd aria-hidden="true">M</kbd></button>
+</div>
+</section>
+<section>
+<h2>Selection</h2>
+<div class="controls">
+<button id="copy" type="button" aria-keyshortcuts="Control+C" disabled>Copy</button>
+<button id="cut" type="button" aria-keyshortcuts="Control+X" disabled>Cut</button>
+<button id="paste" type="button" aria-keyshortcuts="Control+V">Paste</button>
+<button id="deselect" type="button" aria-keyshortcuts="X" disabled>Deselect <kbd aria-hidden="true">X</kbd></button>
+</div>
+</section>
+<section>
+<h2 class="size-label"><label for="brush-size">Brush radius</label><output id="size-readout" class="readout" for="brush-size">0 hexes</output></h2>
+<input id="brush-size" type="range" min="0" max="10" value="0">
+<p class="readout">Adds this many hexes around the brush, line, or ring.</p>
+<details class="brush-library">
+<summary>Saved brushes</summary>
+<select id="brush-presets" aria-label="Saved brush">
+<option value="">Round brush</option>
+</select>
+<label class="readout" for="stamp-colors">Stamp colors</label>
+<select id="stamp-colors">
+<option value="saved">Use saved colors</option>
+<option value="palette">Use active palette color</option>
+</select>
+<form id="brush-form" class="layer-name">
+<input id="brush-name" aria-label="New brush name" placeholder="Brush name">
+<button id="save-brush" type="submit" disabled>Save selection</button>
+</form>
+<button id="delete-brush" type="button" disabled>Delete brush</button>
+</details>
+</section>
+</div>
+</details>
+<details class="toolbar-panel" data-panel="color">
+<summary>Color</summary>
+<div class="panel-content">
+<section>
+<h2>Color</h2>
+<div class="palette" id="palette" role="group" aria-label="Color palette"></div>
+<div class="color-tools">
+<input id="custom-color" type="color" value="#6ac2a0" aria-label="Custom color">
+<label for="custom-color" id="color-name">Custom color</label>
+</div>
+<div class="color-tools">
+<button id="eyedropper" type="button" aria-pressed="false">Eyedropper</button>
+<button type="button" data-color="erase" aria-pressed="false">Eraser</button>
+</div>
+<div id="custom-slots" class="custom-slots" role="group" aria-label="Saved custom colors"></div>
+</section>
+</div>
+</details>
+<details class="toolbar-panel" data-panel="canvas">
+<summary>Canvas</summary>
+<div class="panel-content">
+<section>
+<h2>Editable area at 100% zoom</h2>
+<form id="board-form">
+<div class="board-size">
+<label>Width <input id="board-width" type="number" max="8000" step="1" required></label>
+<label>Height <input id="board-height" type="number" max="5280" step="1" required></label>
+</div>
+<button type="submit">Expand area</button>
+</form>
+</section>
+<section>
+<div class="controls">
+<button id="clear" type="button" disabled>Clear layer</button>
+<button id="center-view" type="button">Center view</button>
+<button id="fit-board" type="button">Fit board</button>
+<button id="theme" type="button" aria-pressed="false">Dark mode</button>
+</div>
+</section>
+</div>
+</details>
+<details class="toolbar-panel" data-panel="files">
+<summary>File</summary>
+<div class="panel-content">
+<section>
+<h2>Layout file</h2>
+<div class="controls">
+<button id="save-file" type="button">Save JSON</button>
+<button id="load-file" type="button">Open JSON</button>
+<input id="layout-file" type="file" accept=".json,application/json" hidden>
+</div>
+<p id="file-status" class="readout" role="status"></p>
+</section>
+</div>
+</details>
+<div class="toolbar-actions">
+<button id="undo" type="button" aria-keyshortcuts="Control+Z" disabled>Undo</button>
+<button id="redo" type="button" aria-keyshortcuts="Control+Shift+Z" disabled>Redo</button>
+<span class="toolbar-divider" aria-hidden="true"></span>
+<button id="dock-toolbar" type="button" aria-pressed="false">Dock toolbar</button>
+<div class="zoom-controls toolbar-end">
+<button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+<output id="zoom-readout" class="readout" aria-live="polite">100%</output>
+<button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+</div>
+<p class="counters" id="counts">0 large · 0 small painted</p>
+</div>
+</aside>
+<section class="canvas" aria-label="Hex canvas">
+<div class="canvas-header" id="instructions">Click or drag to paint. Right-click and drag to pan.</div>
+<svg id="map" width="1000" height="660" viewBox="0 0 1000 660" tabindex="0" aria-label="Layered hex grid" aria-describedby="instructions">
+<g id="paint-stack"></g><g id="small-lines"></g><g id="large-lines"></g>
+<path id="selection"/><path id="lasso-path"/>
+<path id="preview"/>
+<polygon id="cursor" visibility="hidden"/>
+</svg>
+</section>
+</div>
+</main>
+<script>
+const svgNamespace = "http://www.w3.org/2000/svg";
+const storageKey = "hex-layout-painter-v1";
+const width = 1000;
+const height = 660;
+const smallRadius = 16;
+const largeRadius = 2 * Math.sqrt(3) * smallRadius;
+const palette = {
+  White: "#f1f3ee", Silver: "#b7c1c4", Slate: "#647585", Charcoal: "#292f3a", Black: "#141820",
+  Rose: "#ed91ae", Red: "#dc635f", Coral: "#f48872", Orange: "#e3914a", Amber: "#efbc50",
+  Lemon: "#e5db75", Lime: "#a9cb69", Green: "#439967", Mint: "#6ac2a0", Teal: "#48a8a7",
+  Sky: "#72afd1", Blue: "#4977d4", Indigo: "#6663bf", Lavender: "#b79aea", Plum: "#a46092",
+  Cream: "#e8dcc4", Sand: "#c1a27d", Taupe: "#9a8275", Umber: "#785447", Brown: "#503731"
+};
+const legacyColors = { farm: palette.Mint, deck: palette.Sand, water: palette.Sky, marker: palette.Amber, violet: palette.Lavender };
+const defaultCustomColors = ["#66d3b5", "#f479a2", "#b0a0f3", "#eac267"];
+let customColors = [...defaultCustomColors];
+const board = { left: -width, right: width * 2, top: -height, bottom: height * 2 };
+const maxBoard = { width: 8000, height: 5280 };
+const view = { x: 0, y: 0, zoom: 1 };
+const map = document.getElementById("map");
+const cursor = document.getElementById("cursor");
+const preview = document.getElementById("preview");
+const selectionPath = document.getElementById("selection");
+const lassoPath = document.getElementById("lasso-path");
+const deselect = document.getElementById("deselect");
+const copyButton = document.getElementById("copy");
+const cutButton = document.getElementById("cut");
+const pasteButton = document.getElementById("paste");
+const brushPresets = document.getElementById("brush-presets");
+const stampColors = document.getElementById("stamp-colors");
+const brushName = document.getElementById("brush-name");
+const saveBrushButton = document.getElementById("save-brush");
+const deleteBrushButton = document.getElementById("delete-brush");
+const stackControls = document.getElementById("layer-stack");
+const stackDrawing = document.getElementById("paint-stack");
+const layerUp = document.getElementById("layer-up");
+const layerDown = document.getElementById("layer-down");
+const deleteLayerButton = document.getElementById("delete-layer");
+const layerName = document.getElementById("layer-name");
+const dockButton = document.getElementById("dock-toolbar");
+const toolbar = document.querySelector("aside");
+const toolMenuLabel = document.getElementById("tool-menu-label");
+const boardWidth = document.getElementById("board-width");
+const boardHeight = document.getElementById("board-height");
+const counts = document.getElementById("counts");
+const instructions = document.getElementById("instructions");
+const undo = document.getElementById("undo");
+const redo = document.getElementById("redo");
+const clear = document.getElementById("clear");
+const themeButton = document.getElementById("theme");
+const picker = document.getElementById("custom-color");
+const eyedropper = document.getElementById("eyedropper");
+const paletteGrid = document.getElementById("palette");
+const sizeInput = document.getElementById("brush-size");
+const sizeReadout = document.getElementById("size-readout");
+const zoomIn = document.getElementById("zoom-in");
+const zoomOut = document.getElementById("zoom-out");
+const zoomReadout = document.getElementById("zoom-readout");
+const fileInput = document.getElementById("layout-file");
+const fileStatus = document.getElementById("file-status");
+const layerButtons = document.querySelectorAll("[data-layer]");
+const toolButtons = document.querySelectorAll("[data-tool]");
+for (const [name, hex] of Object.entries(palette)) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.color = hex;
+  button.title = name + " " + hex;
+  button.setAttribute("aria-label", name);
+  button.style.setProperty("--swatch", hex);
+  paletteGrid.append(button);
+}
+const slots = defaultCustomColors.map((value, index) => {
+  const pair = document.createElement("div");
+  pair.className = "custom-slot";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.color = value;
+  button.setAttribute("aria-label", "Use custom color " + (index + 1));
+  const input = document.createElement("input");
+  input.type = "color";
+  input.setAttribute("aria-label", "Edit custom color " + (index + 1));
+  input.addEventListener("input", () => {
+    const color = parseColor(input.value);
+    if (!color) return;
+    customColors = customColors.map((previous, slot) => slot === index ? color : previous);
+    renderCustomColors();
+    chooseColor(color);
+  });
+  input.addEventListener("change", save);
+  pair.append(button, input);
+  document.getElementById("custom-slots").append(pair);
+  return { button, input };
+});
+const colorButtons = document.querySelectorAll("[data-color]");
+const grids = { large: new Map(), small: new Map() };
+const sizes = ["large", "small"];
+const layerTypeNames = { base: "Base", highlight: "Highlight" };
+const past = [];
+const future = [];
+let layer = "large";
+let layers = [];
+let activeLayer;
+const lastActive = { base: null, highlight: null };
+let selection = null;
+let regionClipboard = null;
+let pastePlacement = null;
+let savedBrushes = [];
+let activeBrush = null;
+let stampColorMode = "saved";
+let brushTurns = 0;
+let hoveredTile = null;
+let tool = "brush";
+let color = palette.Mint;
+let brushRadius = 0;
+let pickingColor = false;
+let stroke = null;
+let pan = null;
+let altTap = false;
+let docked = false;
+let keyboardAnchor = null;
+let keyboardCell = { q: 0, r: 0 };
+
+function activeChannel() {
+  return activeLayer[layer];
+}
+
+function key(q, r) {
+  return q + "," + r;
+}
+
+function parseColor(value) {
+  return typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value) ? value.toLowerCase() : undefined;
+}
+
+function toSmall(which, q, r) {
+  return which === "small" ? { q, r } : { q: 2 * q + 4 * r, r: 2 * q - 2 * r };
+}
+
+function center(which, q, r) {
+  const small = toSmall(which, q, r);
+  return {
+    x: width / 2 + Math.sqrt(3) * smallRadius * (small.q + small.r / 2),
+    y: height / 2 + 1.5 * smallRadius * small.r
+  };
+}
+
+function makePolygon(points, className) {
+  const hex = document.createElementNS(svgNamespace, "polygon");
+  hex.setAttribute("points", points);
+  if (className) hex.setAttribute("class", className);
+  return hex;
+}
+
+function buildGrid(which, extent, radius, rotation) {
+  const lines = document.getElementById(which + "-lines");
+  const paths = [];
+  for (let r = -extent; r <= extent; r++) {
+    for (let q = -extent; q <= extent; q++) {
+      const id = key(q, r);
+      if (grids[which].has(id)) continue;
+      const { x, y } = center(which, q, r);
+      if (x + radius < board.left || x - radius > board.right ||
+          y + radius < board.top || y - radius > board.bottom) continue;
+      const points = Array.from({ length: 6 }, (_, corner) => {
+        const angle = (corner * 60 + rotation) * Math.PI / 180;
+        return (x + radius * Math.cos(angle)).toFixed(2) + "," + (y + radius * Math.sin(angle)).toFixed(2);
+      }).join(" ");
+      paths.push("M" + points + "Z");
+      grids[which].set(id, { q, r, x, y, points });
+    }
+  }
+  if (!paths.length) return;
+  const path = document.createElementNS(svgNamespace, "path");
+  path.setAttribute("d", paths.join(" "));
+  path.setAttribute("class", which + "-line");
+  lines.append(path);
+}
+
+function getBoardSize() {
+  return { width: board.right - board.left, height: board.bottom - board.top };
+}
+
+function growBoard(nextWidth, nextHeight) {
+  const current = getBoardSize();
+  const actualWidth = Math.max(current.width, nextWidth);
+  const actualHeight = Math.max(current.height, nextHeight);
+  board.left = (width - actualWidth) / 2;
+  board.right = (width + actualWidth) / 2;
+  board.top = (height - actualHeight) / 2;
+  board.bottom = (height + actualHeight) / 2;
+  const extent = Math.ceil(actualWidth / (2 * Math.sqrt(3) * smallRadius) + actualHeight / (3 * smallRadius)) + 3;
+  buildGrid("small", extent, smallRadius, -30);
+  buildGrid("large", Math.ceil(extent / 2), largeRadius, 0);
+  boardWidth.min = boardWidth.value = actualWidth;
+  boardHeight.min = boardHeight.value = actualHeight;
+}
+
+function roundHex(q, r) {
+  let a = Math.round(q);
+  let b = Math.round(r);
+  const c = Math.round(-q - r);
+  const dq = Math.abs(a - q);
+  const dr = Math.abs(b - r);
+  const ds = Math.abs(c + q + r);
+  if (dq > dr && dq > ds) a = -b - c;
+  else if (dr > ds) b = -a - c;
+  return { q: a || 0, r: b || 0 };
+}
+
+function tileAt(point, which) {
+  const r = (point.y - height / 2) / (1.5 * smallRadius);
+  const q = (point.x - width / 2) / (Math.sqrt(3) * smallRadius) - r / 2;
+  return which === "small" ? roundHex(q, r) : roundHex((q + 2 * r) / 6, (q - r) / 6);
+}
+
+function showCursor(tile) {
+  const hex = grids[layer].get(key(tile.q, tile.r));
+  cursor.setAttribute("visibility", hex ? "visible" : "hidden");
+  if (hex) cursor.setAttribute("points", hex.points);
+}
+
+function makeLayer(type, name, visible = true) {
+  const group = document.createElementNS(svgNamespace, "g");
+  const record = { type, name, visible, group };
+  for (const size of sizes) {
+    const tilesGroup = document.createElementNS(svgNamespace, "g");
+    group.append(tilesGroup);
+    record[size] = { size, group: tilesGroup, tiles: new Map(), fills: new Map(), highlight: type === "highlight" };
+  }
+  return record;
+}
+
+function renderLayerStack() {
+  for (const item of layers) item.group.setAttribute("display", item.visible ? "inline" : "none");
+  stackDrawing.replaceChildren(...layers.map(item => item.group));
+  stackControls.replaceChildren();
+  for (let index = layers.length - 1; index >= 0; index--) {
+    const item = layers[index];
+    const row = document.createElement("div");
+    row.className = "layer-row";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.layerSelect = "";
+    button.setAttribute("aria-pressed", String(item === activeLayer));
+    button.title = item.name;
+    const label = document.createElement("span");
+    label.className = "name";
+    label.textContent = item.name;
+    button.append(label);
+    if (item.name !== layerTypeNames[item.type]) {
+      const type = document.createElement("small");
+      type.textContent = layerTypeNames[item.type];
+      button.append(type);
+    }
+    button.addEventListener("click", () => {
+      selectLayer(item);
+      stackControls.querySelector('[data-layer-select][aria-pressed="true"]')?.focus();
+    });
+    const eye = document.createElement("button");
+    eye.type = "button";
+    eye.className = "eye";
+    eye.dataset.layerEye = String(index);
+    eye.title = (item.visible ? "Hide " : "Show ") + item.name;
+    eye.setAttribute("aria-label", eye.title);
+    eye.setAttribute("aria-pressed", String(item.visible));
+    const icon = document.createElementNS(svgNamespace, "svg");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    icon.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(svgNamespace, "path");
+    path.setAttribute("d", item.visible
+      ? "M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
+      : "M3 3l18 18M10.6 6.1 12 6c6.5 0 10 6 10 6a18 18 0 0 1-3.4 3.6M6.1 8.1A18 18 0 0 0 2 12s3.5 6 10 6c1.1 0 2.1-.2 3-.4");
+    icon.append(path);
+    eye.append(icon);
+    eye.addEventListener("click", () => {
+      const before = item.visible;
+      item.visible = !before;
+      if (item === activeLayer && !item.visible) {
+        deselectRegion();
+        preview.setAttribute("d", "");
+      }
+      commit([{ item, property: "visible", before, after: item.visible }]);
+      renderLayerStack();
+      stackControls.querySelector('[data-layer-eye="' + index + '"]')?.focus();
+    });
+    row.append(button, eye);
+    stackControls.append(row);
+  }
+  layerName.value = activeLayer?.name ?? "";
+  layerName.disabled = !activeLayer;
+  updateControls();
+}
+
+function selectLayer(item) {
+  if (activeLayer !== item) clearSelection();
+  activeLayer = item;
+  lastActive[item.type] = item;
+  cancelKeyboardShape();
+  renderLayerStack();
+}
+
+function toggleLayerType() {
+  const type = activeLayer.type === "base" ? "highlight" : "base";
+  const next = layers.includes(lastActive[type]) ? lastActive[type] : layers.findLast(item => item.type === type);
+  if (next) selectLayer(next);
+}
+
+function applyStack(snapshot) {
+  layers = snapshot.layers;
+  customColors = snapshot.customColors;
+  savedBrushes = snapshot.brushes;
+  const modeChanged = stampColorMode !== snapshot.stampColorMode;
+  stampColorMode = snapshot.stampColorMode;
+  const removedBrush = activeBrush && !savedBrushes.includes(activeBrush);
+  if (removedBrush) activeBrush = null;
+  renderCustomColors();
+  renderBrushes();
+  selectLayer(snapshot.active);
+  if ((removedBrush || modeChanged) && tool === "brush") chooseTool(tool);
+}
+
+function changeStack(next, active, nextColors = customColors, nextBrushes = savedBrushes, nextStampMode = stampColorMode) {
+  const before = { layers, active: activeLayer, customColors, brushes: savedBrushes, stampColorMode };
+  const after = { layers: next, active, customColors: nextColors, brushes: nextBrushes, stampColorMode: nextStampMode };
+  applyStack(after);
+  commit([{ before, after }]);
+}
+
+function addLayer(type) {
+  let number = 2;
+  while (layers.some(item => item.name === layerTypeNames[type] + " " + number)) number++;
+  const item = makeLayer(type, layerTypeNames[type] + " " + number);
+  changeStack([...layers, item], item);
+}
+
+function reorderLayer(offset) {
+  const index = layers.indexOf(activeLayer);
+  const target = index + offset;
+  if (target < 0 || target >= layers.length) return;
+  const next = layers.slice();
+  [next[index], next[target]] = [next[target], next[index]];
+  changeStack(next, activeLayer);
+}
+
+function renameLayer(name) {
+  if (!name || !activeLayer || name === activeLayer.name) return;
+  const before = activeLayer.name;
+  activeLayer.name = name;
+  commit([{ item: activeLayer, property: "name", before, after: name }]);
+  renderLayerStack();
+}
+
+function canDeleteLayer() {
+  return activeLayer && layers.some(item => item !== activeLayer && item.type === activeLayer.type);
+}
+
+function deleteLayer() {
+  if (!canDeleteLayer()) return;
+  const index = layers.indexOf(activeLayer);
+  const next = layers.filter(item => item !== activeLayer);
+  changeStack(next, next[Math.min(index, next.length - 1)]);
+}
+
+function setTile(channel, id, value) {
+  const hex = grids[channel.size].get(id);
+  if (!hex) return;
+  let fill = channel.fills.get(id);
+  if (!value) {
+    channel.tiles.delete(id);
+    fill?.remove();
+    channel.fills.delete(id);
+    return;
+  }
+  if (!fill) {
+    fill = makePolygon(hex.points, channel.highlight ? "highlight" : "");
+    channel.fills.set(id, fill);
+    channel.group.append(fill);
+  }
+  channel.tiles.set(id, value);
+  fill.setAttribute("fill", value);
+  if (channel.highlight) fill.setAttribute("stroke", value);
+}
+
+function updateControls() {
+  counts.textContent = activeLayer ? activeLayer.name + " · " +
+    (activeLayer.visible ? activeChannel().tiles.size + " painted" : "hidden") : "";
+  undo.disabled = past.length === 0;
+  redo.disabled = future.length === 0;
+  clear.disabled = !activeLayer?.visible || !activeChannel().tiles.size;
+  clear.textContent = "Clear " + layer + " hexes";
+  layerUp.disabled = layers.indexOf(activeLayer) >= layers.length - 1;
+  layerDown.disabled = layers.indexOf(activeLayer) <= 0;
+  deleteLayerButton.disabled = !canDeleteLayer();
+  deselect.disabled = !selection && !pastePlacement;
+  copyButton.disabled = cutButton.disabled = saveBrushButton.disabled = !selection;
+  deleteBrushButton.disabled = !activeBrush;
+}
+
+function save() {
+  try {
+    const data = layoutData();
+    data.theme = document.documentElement.dataset.theme;
+    data.docked = docked;
+    localStorage.setItem(storageKey, JSON.stringify(data));
+  } catch {
+    // The editor can still be used when the browser blocks storage for local files.
+  }
+}
+
+function load() {
+  layers = [makeLayer("base", "Base"), makeLayer("highlight", "Highlight")];
+  activeLayer = layers[0];
+  let theme = "dark";
+  let dock = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (saved?.theme === "light") theme = "light";
+    dock = saved?.docked === true;
+    if (saved?.format === "hex-layout-painter") {
+      const decoded = decodeLayout(saved);
+      growBoard(decoded.board.width, decoded.board.height);
+      layers = materializeLayers(decoded.layers);
+      activeLayer = layers[decoded.active];
+      customColors = decoded.customColors;
+      savedBrushes = decoded.brushes;
+      stampColorMode = decoded.stampColorMode;
+    } else {
+      for (const item of layers) {
+        for (const size of sizes) {
+          const field = item.type === "highlight" ? size + "-highlight" : size;
+          if (!Array.isArray(saved?.[field])) continue;
+          for (const [id, value] of saved[field]) {
+            const hex = parseColor(value) ?? (Object.hasOwn(legacyColors, value) ? legacyColors[value] : undefined);
+            if (hex) setTile(item[size], id, hex);
+          }
+        }
+      }
+    }
+  } catch {
+    // A missing or invalid save leaves a blank canvas.
+  }
+  setTheme(theme);
+  setDocked(dock);
+  renderCustomColors();
+  renderBrushes();
+  selectLayer(activeLayer);
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  themeButton.setAttribute("aria-pressed", String(theme === "dark"));
+}
+
+function setDocked(value) {
+  docked = value;
+  toolbar.dataset.docked = String(docked);
+  dockButton.setAttribute("aria-pressed", String(docked));
+  dockButton.textContent = docked ? "Compact toolbar" : "Dock toolbar";
+  for (const panel of panels) panel.open = docked;
+}
+
+function commit(changes) {
+  if (!changes.length) return;
+  past.push(changes);
+  if (past.length > 100) past.shift();
+  future.length = 0;
+  updateControls();
+  save();
+}
+
+function replay(from, to, direction) {
+  const changes = from.pop();
+  if (!changes) return;
+  clearSelection();
+  for (const change of changes) {
+    if (change.channel) setTile(change.channel, change.id, change[direction]);
+    else if (change.item) {
+      change.item[change.property] = change[direction];
+      renderLayerStack();
+    }
+    else applyStack(change[direction]);
+  }
+  to.push(changes);
+  updateControls();
+  save();
+}
+
+function paintTile(channel, tile, after, changed) {
+  const id = key(tile.q, tile.r);
+  if (!grids[channel.size].has(id) || changed.has(id)) return;
+  const before = channel.tiles.get(id);
+  if (before === after) return;
+  changed.set(id, { channel, id, before, after });
+  setTile(channel, id, after);
+}
+
+function localPoint(event) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(map.getScreenCTM().inverse());
+}
+
+function withinBoard(point) {
+  return point.x >= board.left && point.x <= board.right && point.y >= board.top && point.y <= board.bottom;
+}
+
+function setView(x, y) {
+  const visibleWidth = width / view.zoom;
+  const visibleHeight = height / view.zoom;
+  const area = getBoardSize();
+  view.x = visibleWidth >= area.width ? (width - visibleWidth) / 2 : Math.max(board.left, Math.min(board.right - visibleWidth, x));
+  view.y = visibleHeight >= area.height ? (height - visibleHeight) / 2 : Math.max(board.top, Math.min(board.bottom - visibleHeight, y));
+  map.setAttribute("viewBox", [view.x, view.y, visibleWidth, visibleHeight].join(" "));
+}
+
+function panBy(x, y) {
+  setView(view.x + x / view.zoom, view.y + y / view.zoom);
+  keyboardCell = tileAt({ x: view.x + width / (2 * view.zoom), y: view.y + height / (2 * view.zoom) }, layer);
+  hoveredTile = null;
+  if (pastePlacement) showPastePreview(keyboardCell);
+  else if (tool === "brush" && activeBrush && activeLayer.visible) showBrushPreview(keyboardCell);
+  else if (keyboardAnchor) showPreview(tool, keyboardAnchor, keyboardCell, layer, color === "erase" ? undefined : color);
+  else if (document.activeElement === map) showCursor(keyboardCell);
+}
+
+function fitZoom() {
+  const area = getBoardSize();
+  return Math.min(width / area.width, height / area.height);
+}
+
+function setZoom(zoom, anchor = { x: view.x + width / (2 * view.zoom), y: view.y + height / (2 * view.zoom) }) {
+  const minimum = fitZoom();
+  const next = Math.max(minimum, Math.min(4, zoom));
+  const ratio = view.zoom / next;
+  view.zoom = next;
+  setView(anchor.x - (anchor.x - view.x) * ratio, anchor.y - (anchor.y - view.y) * ratio);
+  zoomReadout.textContent = Math.round(next * 100) + "%";
+  zoomIn.disabled = next === 4;
+  zoomOut.disabled = next === minimum;
+  keyboardCell = tileAt({ x: view.x + width / (2 * next), y: view.y + height / (2 * next) }, layer);
+  hoveredTile = null;
+  cursor.setAttribute("visibility", "hidden");
+  cancelKeyboardShape();
+}
+
+function hexDistance(a, b) {
+  const q = a.q - b.q;
+  const r = a.r - b.r;
+  return Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
+}
+
+function shapeTiles(shape, start, end) {
+  const distance = hexDistance(start, end);
+  if (!distance) return [start];
+  if (shape === "line") {
+    return Array.from({ length: distance + 1 }, (_, step) => {
+      const t = step / distance;
+      return roundHex(start.q + (end.q - start.q) * t + 1e-6, start.r + (end.r - start.r) * t + 1e-6);
+    });
+  }
+  const directions = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+  let q = start.q - distance;
+  let r = start.r + distance;
+  const ring = [];
+  for (const [dq, dr] of directions) {
+    for (let step = 0; step < distance; step++) {
+      ring.push({ q, r });
+      q += dq;
+      r += dr;
+    }
+  }
+  return ring;
+}
+
+function* expandedTiles(tiles, radius) {
+  const seen = new Set();
+  for (const tile of tiles) {
+    for (let dq = -radius; dq <= radius; dq++) {
+      for (let dr = Math.max(-radius, -dq - radius); dr <= Math.min(radius, -dq + radius); dr++) {
+        const q = tile.q + dq;
+        const r = tile.r + dr;
+        const id = key(q, r);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        yield { q, r };
+      }
+    }
+  }
+}
+
+function markTiles(channel, tiles, radius, value, changed) {
+  for (const tile of expandedTiles(tiles, radius)) paintTile(channel, tile, value, changed);
+}
+
+const hexNeighbors = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+
+function fillArea(channel, start, nextColor) {
+  const grid = grids[channel.size];
+  const startId = key(start.q, start.r);
+  const region = selection?.channel === channel ? selection.ids : null;
+  const original = channel.tiles.get(startId);
+  if (original === nextColor || !grid.has(startId) || (region && !region.has(startId))) return;
+  const visited = new Set([startId]);
+  const queue = [startId];
+  const changed = new Map();
+  for (let index = 0; index < queue.length; index++) {
+    const id = queue[index];
+    const cell = grid.get(id);
+    paintTile(channel, cell, nextColor, changed);
+    for (const [dq, dr] of hexNeighbors) {
+      const neighbor = key(cell.q + dq, cell.r + dr);
+      if (visited.has(neighbor) || !grid.has(neighbor) || (region && !region.has(neighbor)) ||
+          channel.tiles.get(neighbor) !== original) continue;
+      visited.add(neighbor);
+      queue.push(neighbor);
+    }
+  }
+  commit([...changed.values()]);
+}
+
+function clearSelection() {
+  selection = null;
+  selectionPath.setAttribute("d", "");
+  deselect.disabled = !pastePlacement;
+  copyButton.disabled = cutButton.disabled = saveBrushButton.disabled = true;
+}
+
+function deselectRegion() {
+  if (pastePlacement) chooseTool(tool);
+  clearSelection();
+}
+
+function hexPaths(size, ids) {
+  return [...ids].map(id => grids[size].get(id)).filter(Boolean).map(cell => "M" + cell.points + "Z").join(" ");
+}
+
+function setSelection(channel, ids, anchor) {
+  const painted = new Set([...ids].filter(id => channel.tiles.has(id)));
+  if (!painted.size) {
+    clearSelection();
+    return;
+  }
+  if (!anchor) {
+    const cells = [...painted].map(id => grids[channel.size].get(id));
+    const centroid = cells.reduce((sum, cell) => ({ x: sum.x + cell.x, y: sum.y + cell.y }), { x: 0, y: 0 });
+    centroid.x /= cells.length;
+    centroid.y /= cells.length;
+    const offset = cell => (cell.x - centroid.x) ** 2 + (cell.y - centroid.y) ** 2;
+    anchor = cells.reduce((nearest, cell) => offset(cell) < offset(nearest) ? cell : nearest);
+  }
+  selection = { channel, ids: painted, anchor: { q: anchor.q, r: anchor.r } };
+  selectionPath.setAttribute("d", hexPaths(channel.size, painted));
+  deselect.disabled = false;
+  copyButton.disabled = cutButton.disabled = saveBrushButton.disabled = false;
+}
+
+function insideLasso(x, y, points) {
+  let inside = false;
+  for (let index = 0, previous = points.length - 1; index < points.length; previous = index++) {
+    const a = points[index];
+    const b = points[previous];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+function finishLasso(drag, point) {
+  const points = [...drag.points, point];
+  const selected = new Set();
+  if (points.every(item => Math.hypot(item.x - point.x, item.y - point.y) < 4)) {
+    const id = key(drag.start.q, drag.start.r);
+    if (grids[drag.which].has(id)) selected.add(id);
+  } else {
+    for (const id of drag.channel.tiles.keys()) {
+      const cell = grids[drag.which].get(id);
+      if (insideLasso(cell.x, cell.y, points)) selected.add(id);
+    }
+  }
+  setSelection(drag.channel, selected);
+  if (selection) chooseTool("move");
+}
+
+function rotateOffset(q, r, size, turns) {
+  const steps = size === "small" ? turns : (6 - turns) % 6;
+  for (let turn = 0; turn < steps; turn++) [q, r] = [-r, q + r];
+  return { q: q || 0, r: r || 0 };
+}
+
+function translateIds(drag, end) {
+  const grid = grids[drag.which];
+  return new Map([...drag.ids].map(id => {
+    const cell = grid.get(id);
+    const { q, r } = rotateOffset(cell.q - drag.start.q, cell.r - drag.start.r, drag.which, drag.turns);
+    return [id, key(end.q + q, end.r + r)];
+  }));
+}
+
+function showMovePreview(drag, end) {
+  drag.end = end;
+  const ids = [...translateIds(drag, end).values()];
+  const valid = ids.every(id => grids[drag.which].has(id));
+  preview.setAttribute("d", hexPaths(drag.which, ids));
+  preview.setAttribute("fill", "none");
+  preview.setAttribute("stroke", valid ? "var(--active)" : "#dc635f");
+}
+
+function moveSelection(drag, end) {
+  const destinations = translateIds(drag, end);
+  if ([...destinations.values()].some(id => !grids[drag.which].has(id))) {
+    instructions.textContent = "The rotated or moved selection extends past the editable area.";
+    return;
+  }
+  const tiles = drag.channel.tiles;
+  const outcome = new Map([...drag.ids].map(id => [id, undefined]));
+  for (const [from, to] of destinations) {
+    if (tiles.has(from)) outcome.set(to, tiles.get(from));
+  }
+  const changes = [];
+  for (const [id, after] of outcome) {
+    const before = tiles.get(id);
+    if (before === after) continue;
+    changes.push({ channel: drag.channel, id, before, after });
+  }
+  for (const change of changes) setTile(change.channel, change.id, change.after);
+  setSelection(drag.channel, new Set(destinations.values()), end);
+  commit(changes);
+}
+
+function captureSelection(anchor) {
+  if (selection?.channel !== activeChannel()) return null;
+  const channel = selection.channel;
+  const grid = grids[channel.size];
+  const tiles = [...selection.ids].filter(id => channel.tiles.has(id)).map(id => grid.get(id));
+  if (!tiles.length) return null;
+  tiles.sort((a, b) => a.y - b.y || a.x - b.x);
+  const origin = anchor ?? tiles[0];
+  return {
+    size: channel.size,
+    cells: tiles.map(cell => [cell.q - origin.q, cell.r - origin.r, channel.tiles.get(key(cell.q, cell.r))])
+  };
+}
+
+function copyRegion(cut = false) {
+  const captured = captureSelection();
+  if (!captured) return false;
+  regionClipboard = {
+    format: "hex-layout-selection", version: 1, ...captured
+  };
+  globalThis.navigator?.clipboard?.writeText(JSON.stringify(regionClipboard))?.catch(() => {});
+  if (cut) {
+    const changed = new Map();
+    for (const id of selection.ids) {
+      paintTile(selection.channel, grids[captured.size].get(id), undefined, changed);
+    }
+    clearSelection();
+    commit([...changed.values()]);
+  }
+  instructions.textContent = (cut ? "Cut " : "Copied ") + captured.cells.length + " hexes. Use Ctrl+V to place them.";
+  return true;
+}
+
+function validShape(shape) {
+  return shape && sizes.includes(shape.size) && Array.isArray(shape.cells) && shape.cells.length > 0 &&
+    shape.cells.every(cell => Array.isArray(cell) && cell.length === 3 &&
+      Number.isSafeInteger(cell[0]) && Number.isSafeInteger(cell[1]) && parseColor(cell[2]));
+}
+
+function parseRegion(text) {
+  try {
+    const data = JSON.parse(text);
+    if (data?.format !== "hex-layout-selection" || data.version !== 1 || !validShape(data) ||
+        data.cells.length > grids[data.size].size) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function beginPaste(region) {
+  if (!activeLayer.visible) {
+    instructions.textContent = "Show the active layer before pasting into it.";
+    return;
+  }
+  chooseLayer(region.size);
+  chooseTool("move");
+  clearSelection();
+  pastePlacement = region;
+  instructions.textContent = "Click a hex to place the copied tiles on " + activeLayer.name + ". Escape cancels.";
+  showPastePreview(keyboardCell);
+  deselect.disabled = false;
+  map.focus({ preventScroll: true });
+}
+
+function pasteDestination(region, anchor) {
+  return region.cells.map(([q, r, value]) => ({ q: q + anchor.q, r: r + anchor.r, value: parseColor(value) }));
+}
+
+function renderBrushes() {
+  const round = document.createElement("option");
+  round.value = "";
+  round.textContent = "Round brush";
+  brushPresets.replaceChildren(round);
+  savedBrushes.forEach((brush, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = brush.name + " · " + brush.size;
+    brushPresets.append(option);
+  });
+  brushPresets.value = activeBrush ? String(savedBrushes.indexOf(activeBrush)) : "";
+  stampColors.value = stampColorMode;
+  deleteBrushButton.disabled = !activeBrush;
+}
+
+function selectBrush(brush) {
+  if (brush) chooseLayer(brush.size);
+  activeBrush = brush;
+  brushTurns = 0;
+  renderBrushes();
+  chooseTool("brush");
+  map.focus({ preventScroll: true });
+  if (brush && activeLayer.visible) showBrushPreview(hoveredTile ?? keyboardCell);
+}
+
+function saveBrush() {
+  const captured = captureSelection(selection?.anchor);
+  if (!captured) return;
+  let number = 1;
+  while (savedBrushes.some(brush => brush.name === "Brush " + number)) number++;
+  const brush = { name: brushName.value.trim() || "Brush " + number, ...captured };
+  changeStack(layers, activeLayer, customColors, [...savedBrushes, brush]);
+  brushName.value = "";
+  clearSelection();
+  selectBrush(brush);
+}
+
+function brushTiles(anchor) {
+  const usePalette = stampColorMode === "palette";
+  const paletteValue = color === "erase" ? undefined : color;
+  return activeBrush.cells.map(([q, r, value]) => {
+    const offset = rotateOffset(q, r, layer, brushTurns);
+    return { q: anchor.q + offset.q, r: anchor.r + offset.r, value: usePalette ? paletteValue : value };
+  });
+}
+
+function showBrushPreview(anchor) {
+  const ids = brushTiles(anchor).map(tile => key(tile.q, tile.r));
+  preview.setAttribute("d", hexPaths(layer, ids));
+  preview.setAttribute("fill", stampColorMode === "palette" && color !== "erase" ? color : "none");
+  preview.setAttribute("stroke", ids.every(id => grids[layer].has(id)) ? "var(--active)" : "#dc635f");
+}
+
+function stampBrush(anchor) {
+  const tiles = brushTiles(anchor);
+  if (!tiles.every(tile => grids[layer].has(key(tile.q, tile.r)))) {
+    instructions.textContent = "The brush extends past the editable area. Pick a different hex or expand the canvas.";
+    return;
+  }
+  const changed = new Map();
+  for (const tile of tiles) paintTile(activeChannel(), tile, tile.value, changed);
+  commit([...changed.values()]);
+}
+
+function showPastePreview(anchor) {
+  const tiles = pasteDestination(pastePlacement, anchor);
+  const ids = tiles.map(tile => key(tile.q, tile.r));
+  const valid = ids.every(id => grids[layer].has(id));
+  preview.setAttribute("d", hexPaths(layer, ids));
+  preview.setAttribute("fill", "none");
+  preview.setAttribute("stroke", valid ? "var(--active)" : "#dc635f");
+}
+
+function placePaste(anchor) {
+  const channel = activeChannel();
+  const tiles = pasteDestination(pastePlacement, anchor);
+  if (!tiles.every(tile => grids[layer].has(key(tile.q, tile.r)))) {
+    instructions.textContent = "The selection extends past the editable area. Pick a different hex or expand the canvas.";
+    return;
+  }
+  const changed = new Map();
+  for (const tile of tiles) paintTile(channel, tile, tile.value, changed);
+  chooseTool("move");
+  setSelection(channel, new Set(tiles.map(tile => key(tile.q, tile.r))), anchor);
+  commit([...changed.values()]);
+}
+
+async function pasteFromButton() {
+  if (regionClipboard) {
+    beginPaste(regionClipboard);
+    return;
+  }
+  try {
+    const region = parseRegion(await globalThis.navigator?.clipboard?.readText());
+    if (region) {
+      regionClipboard = region;
+      beginPaste(region);
+      return;
+    }
+  } catch {
+    // Local painting and the native paste event work without clipboard permission.
+  }
+  instructions.textContent = "Copy or cut painted hexes first. If you copied from another window, use Ctrl+V on the canvas.";
+}
+
+function showPreview(shape, start, end, which, value, radius = brushRadius) {
+  const points = [...expandedTiles(shapeTiles(shape, start, end), radius)].flatMap(tile => {
+    const hex = grids[which].get(key(tile.q, tile.r));
+    return hex ? ["M" + hex.points + "Z"] : [];
+  });
+  preview.setAttribute("d", points.join(" "));
+  preview.setAttribute("fill", value ?? "none");
+  preview.setAttribute("stroke", value ?? "var(--cursor)");
+}
+
+function paintSegment(to) {
+  const from = stroke.last;
+  const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (smallRadius / 3)));
+  for (let step = 1; step <= steps; step++) {
+    const fraction = step / steps;
+    const point = { x: from.x + fraction * (to.x - from.x), y: from.y + fraction * (to.y - from.y) };
+    if (!withinBoard(point)) continue;
+    const tile = tileAt(point, stroke.which);
+    const id = key(tile.q, tile.r);
+    if (stroke.lastTile === id) continue;
+    stroke.lastTile = id;
+    markTiles(stroke.channel, [tile], stroke.radius, stroke.after, stroke.changed);
+  }
+  stroke.last = to;
+}
+
+function finishStroke(event) {
+  if (event.pointerId === pan?.id) {
+    pan = null;
+    map.dataset.panning = "false";
+    keyboardCell = tileAt({ x: view.x + width / (2 * view.zoom), y: view.y + height / (2 * view.zoom) }, layer);
+    return;
+  }
+  if (event.pointerId !== stroke?.id) return;
+  if (event.type === "pointerup") {
+    const point = localPoint(event);
+    const end = tileAt(point, stroke.which);
+    if (stroke.tool === "brush") paintSegment(point);
+    else if (stroke.tool === "select") finishLasso(stroke, point);
+    else if (stroke.tool === "move") moveSelection(stroke, end);
+    else {
+      markTiles(stroke.channel, shapeTiles(stroke.tool, stroke.start, end), stroke.radius, stroke.after, stroke.changed);
+    }
+  }
+  const changes = [...stroke.changed.values()];
+  stroke = null;
+  preview.setAttribute("d", "");
+  lassoPath.setAttribute("d", "");
+  commit(changes);
+  if (event.pointerType !== "mouse") cursor.setAttribute("visibility", "hidden");
+}
+
+function chooseLayer(next) {
+  const position = center(layer, keyboardCell.q, keyboardCell.r);
+  if (layer !== next) {
+    clearSelection();
+    if (pastePlacement) chooseTool(tool);
+    if (activeBrush && activeBrush.size !== next) {
+      activeBrush = null;
+      renderBrushes();
+      if (tool === "brush") chooseTool(tool);
+    }
+    hoveredTile = null;
+  }
+  layer = next;
+  keyboardCell = tileAt(position, layer);
+  if (document.activeElement === map) showCursor(keyboardCell);
+  else cursor.setAttribute("visibility", "hidden");
+  for (const button of layerButtons) button.setAttribute("aria-pressed", String(button.dataset.layer === layer));
+  cancelKeyboardShape();
+  updateControls();
+}
+
+function chooseColor(next) {
+  color = next;
+  if (next !== "erase") picker.value = next;
+  if (pickingColor) chooseTool(tool);
+  else cancelKeyboardShape();
+  for (const button of colorButtons) button.setAttribute("aria-pressed", String(button.dataset.color === color));
+  if (tool === "brush" && activeBrush && activeLayer.visible) showBrushPreview(hoveredTile ?? keyboardCell);
+}
+
+function renderCustomColors() {
+  slots.forEach(({ button, input }, index) => {
+    const hex = customColors[index];
+    button.dataset.color = hex;
+    button.style.setProperty("--swatch", hex);
+    button.title = "Custom " + (index + 1) + " · " + hex;
+    input.value = hex;
+    button.setAttribute("aria-pressed", String(color === hex));
+  });
+}
+
+function cancelKeyboardShape() {
+  keyboardAnchor = null;
+  preview.setAttribute("d", "");
+}
+
+function chooseTool(next) {
+  tool = next;
+  pastePlacement = null;
+  deselect.disabled = !selection;
+  pickingColor = false;
+  eyedropper.setAttribute("aria-pressed", "false");
+  cancelKeyboardShape();
+  for (const button of toolButtons) button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
+  const hint = {
+    brush: "Click or drag to paint.",
+    line: "Drag between hexes to draw a line.",
+    circle: "Drag from the center to the edge to draw a hex ring.",
+    fill: "Click to fill connected hexes of the same color on the active layer and grid.",
+    select: "Drag around painted hexes to select them. Then drag the selection to move it.",
+    move: "Drag to move. While dragging, Q rotates 60° counterclockwise and E rotates clockwise."
+  };
+  toolMenuLabel.textContent = tool === "brush" && activeBrush ? "Stamp" : tool[0].toUpperCase() + tool.slice(1);
+  const guidance = tool === "brush" && activeBrush
+    ? "Click to stamp " + activeBrush.name +
+      (stampColorMode === "palette" ? " with the active palette color. " : " in its saved colors. ") +
+      "Q and E rotate the stamp."
+    : hint[tool];
+  instructions.textContent = guidance + " Right-drag, WASD, or arrow keys to pan. Scroll to zoom.";
+}
+
+function layoutData() {
+  const rows = channel => [...channel.tiles].map(([id, hex]) => [...id.split(",").map(Number), hex])
+    .sort(([aq, ar], [bq, br]) => ar - br || aq - bq);
+  return {
+    format: "hex-layout-painter",
+    version: 2,
+    board: getBoardSize(),
+    active: layers.indexOf(activeLayer),
+    customColors,
+    brushes: savedBrushes,
+    stampColorMode,
+    layers: layers.map(item => ({ name: item.name, type: item.type, visible: item.visible, large: rows(item.large), small: rows(item.small) }))
+  };
+}
+
+function exportLayout() {
+  return JSON.stringify(layoutData(), null, 2) + "\n";
+}
+
+function decodeLayout(layout) {
+  if (layout?.format !== "hex-layout-painter" || ![1, 2].includes(layout.version)) {
+    throw new Error("Unsupported layout format");
+  }
+  const old = layout.version === 1;
+  const area = old ? getBoardSize() : layout.board;
+  const records = old ? [
+    { ...layout.base, type: "base", name: "Base" },
+    { ...layout.highlight, type: "highlight", name: "Highlight" }
+  ] : layout.layers;
+  if (!area || !Number.isInteger(area.width) || !Number.isInteger(area.height) ||
+      area.width < width || area.height < height || area.width > maxBoard.width || area.height > maxBoard.height ||
+      !Array.isArray(records) || !records.length) throw new Error("Invalid board or layers");
+  for (const item of records) {
+    if (!item || !Object.hasOwn(layerTypeNames, item.type) || typeof item.name !== "string" || !item.name.trim()) {
+      throw new Error("Invalid layer name or type");
+    }
+    if (item.visible !== undefined && typeof item.visible !== "boolean") throw new Error("Invalid layer visibility");
+    for (const size of sizes) {
+      if (!Array.isArray(item[size])) throw new Error("Missing hex grid");
+      const seen = new Set();
+      const radius = size === "large" ? largeRadius : smallRadius;
+      for (const tile of item[size]) {
+        if (!Array.isArray(tile) || tile.length !== 3) throw new Error("Invalid tile");
+        const [q, r, value] = tile;
+        const id = key(q, r);
+        const { x, y } = center(size, q, r);
+        if (!Number.isInteger(q) || !Number.isInteger(r) || !parseColor(value) || seen.has(id) ||
+            Math.abs(x - width / 2) > area.width / 2 + radius ||
+            Math.abs(y - height / 2) > area.height / 2 + radius) throw new Error("Invalid tile");
+        seen.add(id);
+      }
+    }
+  }
+  const active = Number.isInteger(layout.active) && records[layout.active] ? layout.active : 0;
+  const savedColors = layout.customColors;
+  if (savedColors !== undefined &&
+      (!Array.isArray(savedColors) || savedColors.length !== defaultCustomColors.length || !savedColors.every(parseColor))) {
+    throw new Error("Invalid custom colors");
+  }
+  const brushes = layout.brushes ?? [];
+  if (!Array.isArray(brushes) || !brushes.every(brush =>
+    validShape(brush) && typeof brush.name === "string" && brush.name.trim())) throw new Error("Invalid brushes");
+  const savedStampMode = layout.stampColorMode ?? "saved";
+  if (!["saved", "palette"].includes(savedStampMode)) throw new Error("Invalid stamp color mode");
+  return {
+    board: area, layers: records, active, stampColorMode: savedStampMode,
+    customColors: savedColors ? savedColors.map(parseColor) : customColors,
+    brushes: brushes.map(brush => ({
+      name: brush.name, size: brush.size, cells: brush.cells.map(([q, r, value]) => [q, r, parseColor(value)])
+    }))
+  };
+}
+
+function materializeLayers(records) {
+  return records.map(record => {
+    const item = makeLayer(record.type, record.name, record.visible ?? true);
+    for (const size of sizes) {
+      for (const [q, r, value] of record[size]) setTile(item[size], key(q, r), parseColor(value));
+    }
+    return item;
+  });
+}
+
+function importLayout(source) {
+  const decoded = decodeLayout(JSON.parse(source));
+  growBoard(decoded.board.width, decoded.board.height);
+  const next = materializeLayers(decoded.layers);
+  const merged = new Map([...savedBrushes, ...decoded.brushes].map(brush => [JSON.stringify(brush), brush]));
+  changeStack(next, next[decoded.active], decoded.customColors, [...merged.values()], decoded.stampColorMode);
+}
+
+map.addEventListener("pointerdown", event => {
+  if (stroke || pan || (event.button !== 0 && event.button !== 2)) return;
+  const point = localPoint(event);
+  if (!withinBoard(point)) return;
+  event.preventDefault();
+  map.focus({ preventScroll: true });
+  map.setPointerCapture(event.pointerId);
+  if (event.button === 2) {
+    cancelKeyboardShape();
+    hoveredTile = null;
+    const matrix = map.getScreenCTM();
+    pan = { id: event.pointerId, clientX: event.clientX, clientY: event.clientY, x: view.x, y: view.y,
+      scaleX: matrix.a, scaleY: matrix.d };
+    map.dataset.panning = "true";
+    cursor.setAttribute("visibility", "hidden");
+    return;
+  }
+  if (!activeLayer.visible) {
+    instructions.textContent = "Show the active layer before editing it.";
+    return;
+  }
+  cancelKeyboardShape();
+  keyboardCell = tileAt(point, layer);
+  if (pastePlacement) {
+    placePaste(keyboardCell);
+    return;
+  }
+  if (pickingColor) {
+    const sampled = activeChannel().tiles.get(key(keyboardCell.q, keyboardCell.r));
+    if (sampled) chooseColor(sampled);
+    return;
+  }
+  if (tool === "brush" && activeBrush) {
+    stampBrush(keyboardCell);
+    showBrushPreview(keyboardCell);
+    return;
+  }
+  const channel = activeChannel();
+  const id = key(keyboardCell.q, keyboardCell.r);
+  if (tool === "fill") {
+    fillArea(channel, keyboardCell, color === "erase" ? undefined : color);
+    return;
+  }
+  let moveIds;
+  if (tool === "move") {
+    if (selection?.channel === channel && selection.ids.has(id)) {
+      moveIds = selection.ids;
+    } else if (channel.tiles.has(id)) {
+      moveIds = new Set([id]);
+      setSelection(channel, moveIds);
+    } else return;
+  }
+  stroke = { id: event.pointerId, which: layer, channel: activeChannel(), tool, after: color === "erase" ? undefined : color,
+    radius: brushRadius, start: keyboardCell, end: keyboardCell, last: point, lastTile: key(keyboardCell.q, keyboardCell.r),
+    changed: new Map(), ids: moveIds, points: [point], turns: 0 };
+  if (tool === "brush") markTiles(stroke.channel, [keyboardCell], stroke.radius, stroke.after, stroke.changed);
+  else if (tool === "line" || tool === "circle") showPreview(tool, stroke.start, stroke.end, layer, stroke.after, stroke.radius);
+  showCursor(keyboardCell);
+});
+
+map.addEventListener("pointermove", event => {
+  if (pan) {
+    if (event.pointerId === pan.id) {
+      setView(pan.x - (event.clientX - pan.clientX) / pan.scaleX,
+        pan.y - (event.clientY - pan.clientY) / pan.scaleY);
+    }
+    return;
+  }
+  if (stroke && event.pointerId !== stroke.id) return;
+  const point = localPoint(event);
+  if (stroke?.tool === "brush") paintSegment(point);
+  if (stroke?.tool === "select") {
+    stroke.points.push(point);
+    lassoPath.setAttribute("d", "M" + stroke.points.map(item => item.x + "," + item.y).join(" ") + "Z");
+    return;
+  }
+  if (withinBoard(point)) {
+    const tile = tileAt(point, layer);
+    hoveredTile = tile;
+    if (pastePlacement) {
+      showPastePreview(tile);
+    } else if (stroke?.tool === "move") {
+      showMovePreview(stroke, tile);
+    } else if (stroke && stroke.tool !== "brush") {
+      stroke.end = tile;
+      showPreview(stroke.tool, stroke.start, tile, stroke.which, stroke.after, stroke.radius);
+    } else if (!stroke && tool === "brush" && activeBrush && !pickingColor && activeLayer.visible) {
+      showBrushPreview(tile);
+    } else if (!stroke && tool === "brush" && brushRadius && !pickingColor && activeLayer.visible) {
+      showPreview("line", tile, tile, layer, color === "erase" ? undefined : color);
+    }
+    showCursor(tile);
+  }
+  else cursor.setAttribute("visibility", "hidden");
+});
+map.addEventListener("contextmenu", event => event.preventDefault());
+map.addEventListener("wheel", event => {
+  event.preventDefault();
+  if (stroke || pan) return;
+  const factor = event.deltaMode === 1 ? 0.05 : 0.0015;
+  setZoom(view.zoom * Math.exp(-event.deltaY * factor), localPoint(event));
+}, { passive: false });
+for (const event of ["pointerup", "pointercancel", "lostpointercapture"]) map.addEventListener(event, finishStroke);
+map.addEventListener("pointerleave", () => {
+  hoveredTile = null;
+  cursor.setAttribute("visibility", "hidden");
+  if (!stroke && !keyboardAnchor) preview.setAttribute("d", "");
+});
+map.addEventListener("focus", () => showCursor(keyboardCell));
+map.addEventListener("blur", () => {
+  altTap = false;
+  cursor.setAttribute("visibility", "hidden");
+});
+
+map.addEventListener("keydown", event => {
+  if (event.key === "Alt" && !event.ctrlKey && !event.metaKey && !event.shiftKey && !stroke && !pan) {
+    if (!event.repeat) altTap = true;
+    event.preventDefault();
+    return;
+  }
+  altTap = false;
+  if (stroke || pan || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "Tab" && !event.shiftKey) {
+    event.preventDefault();
+    toggleLayerType();
+    return;
+  }
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    if (!activeLayer.visible) return;
+    if (pastePlacement) {
+      placePaste(keyboardCell);
+      return;
+    }
+    if (pickingColor) {
+      const sampled = activeChannel().tiles.get(key(keyboardCell.q, keyboardCell.r));
+      if (sampled) chooseColor(sampled);
+      return;
+    }
+    if (tool === "brush" && activeBrush) {
+      stampBrush(keyboardCell);
+      showBrushPreview(keyboardCell);
+      return;
+    }
+    if (tool === "fill") {
+      fillArea(activeChannel(), keyboardCell, color === "erase" ? undefined : color);
+      return;
+    }
+    if (tool === "select") {
+      setSelection(activeChannel(), new Set([key(keyboardCell.q, keyboardCell.r)]));
+      if (selection) chooseTool("move");
+      return;
+    }
+    if (tool === "move") return;
+    if (tool !== "brush" && !keyboardAnchor) {
+      keyboardAnchor = keyboardCell;
+      showPreview(tool, keyboardAnchor, keyboardCell, layer, color === "erase" ? undefined : color);
+      return;
+    }
+    const changed = new Map();
+    const tiles = keyboardAnchor ? shapeTiles(tool, keyboardAnchor, keyboardCell) : [keyboardCell];
+    markTiles(activeChannel(), tiles, brushRadius, color === "erase" ? undefined : color, changed);
+    cancelKeyboardShape();
+    commit([...changed.values()]);
+    showCursor(keyboardCell);
+  } else if (event.key === "Escape") {
+    chooseTool(tool);
+    clearSelection();
+  }
+});
+map.addEventListener("keyup", event => {
+  if (event.key !== "Alt" || !altTap) return;
+  altTap = false;
+  event.preventDefault();
+  if (!stroke && !pan) chooseLayer(layer === "large" ? "small" : "large");
+});
+
+for (const button of layerButtons) button.addEventListener("click", () => chooseLayer(button.dataset.layer));
+for (const button of toolButtons) button.addEventListener("click", () => chooseTool(button.dataset.tool));
+for (const button of colorButtons) button.addEventListener("click", () => chooseColor(button.dataset.color));
+document.getElementById("add-base").addEventListener("click", () => addLayer("base"));
+document.getElementById("add-highlight").addEventListener("click", () => addLayer("highlight"));
+layerUp.addEventListener("click", () => reorderLayer(1));
+layerDown.addEventListener("click", () => reorderLayer(-1));
+deleteLayerButton.addEventListener("click", deleteLayer);
+document.getElementById("layer-name-form").addEventListener("submit", event => {
+  event.preventDefault();
+  renameLayer(layerName.value.trim());
+  layerName.value = activeLayer.name;
+});
+deselect.addEventListener("click", deselectRegion);
+copyButton.addEventListener("click", () => copyRegion());
+cutButton.addEventListener("click", () => copyRegion(true));
+pasteButton.addEventListener("click", pasteFromButton);
+brushPresets.addEventListener("change", () => {
+  selectBrush(brushPresets.value === "" ? null : savedBrushes[Number(brushPresets.value)] ?? null);
+});
+stampColors.addEventListener("change", () => {
+  stampColorMode = stampColors.value;
+  if (tool === "brush" && activeBrush) {
+    chooseTool(tool);
+    map.focus({ preventScroll: true });
+    if (activeLayer.visible) showBrushPreview(hoveredTile ?? keyboardCell);
+  }
+  save();
+});
+document.getElementById("brush-form").addEventListener("submit", event => {
+  event.preventDefault();
+  saveBrush();
+});
+deleteBrushButton.addEventListener("click", () => {
+  if (activeBrush) changeStack(layers, activeLayer, customColors, savedBrushes.filter(brush => brush !== activeBrush));
+});
+const panels = [...document.querySelectorAll(".toolbar-panel")];
+for (const panel of panels) {
+  panel.querySelector("summary").addEventListener("click", event => {
+    if (docked) event.preventDefault();
+  });
+  panel.addEventListener("toggle", () => {
+    if (docked || !panel.open) return;
+    for (const other of panels) {
+      if (other !== panel) other.open = false;
+    }
+  });
+}
+document.addEventListener("click", event => {
+  if (docked) return;
+  const path = event.composedPath();
+  for (const panel of panels) {
+    if (panel.open && !path.includes(panel)) panel.open = false;
+  }
+});
+dockButton.addEventListener("click", () => {
+  setDocked(!docked);
+  save();
+});
+document.getElementById("board-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const nextWidth = Number(boardWidth.value);
+  const nextHeight = Number(boardHeight.value);
+  if (!Number.isInteger(nextWidth) || !Number.isInteger(nextHeight) ||
+      nextWidth > maxBoard.width || nextHeight > maxBoard.height ||
+      nextWidth < Number(boardWidth.min) || nextHeight < Number(boardHeight.min)) return;
+  growBoard(nextWidth, nextHeight);
+  setZoom(view.zoom);
+  save();
+});
+picker.addEventListener("input", () => chooseColor(picker.value));
+eyedropper.addEventListener("click", () => {
+  if (pickingColor) {
+    chooseTool(tool);
+    return;
+  }
+  cancelKeyboardShape();
+  pickingColor = true;
+  eyedropper.setAttribute("aria-pressed", "true");
+  instructions.textContent = "Pick a painted hex on the active layer to sample its color.";
+});
+sizeInput.addEventListener("input", () => {
+  brushRadius = Number(sizeInput.value);
+  sizeReadout.textContent = brushRadius + (brushRadius === 1 ? " hex" : " hexes");
+});
+zoomIn.addEventListener("click", () => setZoom(view.zoom * 1.25));
+zoomOut.addEventListener("click", () => setZoom(view.zoom / 1.25));
+document.getElementById("center-view").addEventListener("click", () => {
+  setZoom(1, { x: width / 2, y: height / 2 });
+  setView(0, 0);
+  chooseLayer(layer);
+});
+document.getElementById("fit-board").addEventListener("click", () => setZoom(fitZoom()));
+themeButton.addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  save();
+});
+undo.addEventListener("click", () => replay(past, future, "before"));
+redo.addEventListener("click", () => replay(future, past, "after"));
+clear.addEventListener("click", () => {
+  const channel = activeChannel();
+  const changes = [...channel.tiles].map(([id, before]) => ({ channel, id, before, after: undefined }));
+  for (const change of changes) setTile(change.channel, change.id, change.after);
+  commit(changes);
+});
+function isEditing(target) {
+  return target?.isContentEditable || target?.matches?.("textarea, select, input:not([type=range])");
+}
+
+document.addEventListener("paste", event => {
+  if (stroke || pan || isEditing(event.target)) return;
+  const region = parseRegion(event.clipboardData?.getData("text/plain"));
+  if (!region) return;
+  event.preventDefault();
+  regionClipboard = region;
+  beginPaste(region);
+});
+
+const toolShortcuts = { b: "brush", c: "circle", l: "line", f: "fill", m: "move", v: "select" };
+const panKeys = {
+  arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1],
+  a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1]
+};
+
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.defaultPrevented) return;
+  const target = event.target;
+  if (isEditing(target)) return;
+  const pressed = event.key.toLowerCase();
+  if (!event.ctrlKey && !event.metaKey && (pressed === "q" || pressed === "e")) {
+    const turn = pressed === "e" ? 1 : 5;
+    if (stroke?.tool === "move") {
+      event.preventDefault();
+      if (!event.repeat) {
+        stroke.turns = (stroke.turns + turn) % 6;
+        showMovePreview(stroke, stroke.end);
+      }
+      return;
+    }
+    if (!stroke && !pan && !pastePlacement && activeLayer.visible) {
+      if (tool === "brush" && activeBrush) {
+        event.preventDefault();
+        if (!event.repeat) {
+          brushTurns = (brushTurns + turn) % 6;
+          showBrushPreview(hoveredTile ?? keyboardCell);
+        }
+        return;
+      }
+      if (selection?.channel === activeChannel()) {
+        event.preventDefault();
+        if (!event.repeat) {
+          const { channel, ids, anchor } = selection;
+          moveSelection({ which: channel.size, channel, ids, start: anchor, turns: turn }, anchor);
+        }
+        return;
+      }
+    }
+  }
+  if (stroke || pan) return;
+  if (event.ctrlKey || event.metaKey) {
+    if (pressed === "z") {
+      event.preventDefault();
+      if (event.shiftKey) replay(future, past, "after");
+      else replay(past, future, "before");
+    } else if ((pressed === "c" || pressed === "x") && copyRegion(pressed === "x")) {
+      event.preventDefault();
+    } else if (pressed === "v" && regionClipboard) {
+      event.preventDefault();
+      beginPaste(regionClipboard);
+    }
+    return;
+  }
+  if (Object.hasOwn(panKeys, pressed) && !target?.matches?.("input[type=range]")) {
+    event.preventDefault();
+    const [x, y] = panKeys[pressed];
+    panBy(x * 70, y * 70);
+  } else if (Object.hasOwn(toolShortcuts, pressed)) {
+    event.preventDefault();
+    chooseTool(toolShortcuts[pressed]);
+  } else if (!event.shiftKey && !event.repeat) {
+    if (pressed === "h") {
+      event.preventDefault();
+      toggleLayerType();
+    } else if (pressed === "g") {
+      event.preventDefault();
+      chooseLayer(layer === "large" ? "small" : "large");
+    } else if (pressed === "x" && (selection || pastePlacement)) {
+      event.preventDefault();
+      deselectRegion();
+    }
+  }
+});
+document.getElementById("save-file").addEventListener("click", () => {
+  const url = URL.createObjectURL(new Blob([exportLayout()], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "hex-layout.json";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+document.getElementById("load-file").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  try {
+    importLayout(await file.text());
+    fileStatus.textContent = "Opened " + file.name + ".";
+  } catch {
+    fileStatus.textContent = "That file is not a valid Hex Layout Painter JSON file.";
+  } finally {
+    fileInput.value = "";
+  }
+});
+
+growBoard(width * 3, height * 3);
+load();
+chooseColor(color);
+chooseTool(tool);
+updateControls();
+</script>
+</html>
