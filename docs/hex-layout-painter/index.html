@@ -137,7 +137,8 @@ aside[data-docked=true] .toolbar-end{margin-left:auto}
 </div>
 <label class="grid-geometry">Large hex geometry
 <select id="large-grid-mode">
-<option value="bitcraft">BitCraft (point-up)</option>
+<option value="rotated">Compact (flat-top)</option>
+<option value="bitcraft">Aligned corners (point-up)</option>
 <option value="flat">Original (flat-top)</option>
 </select>
 </label>
@@ -292,10 +293,11 @@ const width = 1000;
 const height = 660;
 const smallRadius = 16;
 const largeGrids = {
+  rotated: { radius: 3 * smallRadius, rotation: 0, flatScale: Math.sqrt(3) / 2 },
   bitcraft: { radius: 3 * smallRadius, rotation: -30 },
-  flat: { radius: 2 * Math.sqrt(3) * smallRadius, rotation: 0 }
+  flat: { radius: 2 * Math.sqrt(3) * smallRadius, rotation: 0, flatScale: 1 }
 };
-let largeGridMode = "bitcraft";
+let largeGridMode = "rotated";
 const gridModeInput = document.getElementById("large-grid-mode");
 const gridStatus = document.getElementById("grid-status");
 const palette = {
@@ -428,7 +430,10 @@ function parseColor(value) {
 
 function center(which, q, r, mode = largeGridMode) {
   // Use small-grid coordinates for both lattices. Both large grids use the same axial handedness.
-  if (which === "large") [q, r] = mode === "bitcraft" ? [3 * r, 3 * q] : [2 * q + 4 * r, 2 * q - 2 * r];
+  if (which === "large") {
+    const { flatScale } = largeGrids[mode];
+    [q, r] = flatScale ? [(2 * q + 4 * r) * flatScale, (2 * q - 2 * r) * flatScale] : [3 * r, 3 * q];
+  }
   return {
     x: width / 2 + Math.sqrt(3) * smallRadius * (q + r / 2),
     y: height / 2 + 1.5 * smallRadius * r
@@ -513,8 +518,9 @@ function tileAt(point, which) {
   const r = (point.y - height / 2) / (1.5 * smallRadius);
   const q = (point.x - width / 2) / (Math.sqrt(3) * smallRadius) - r / 2;
   if (which === "small") return roundHex(q, r);
-  if (largeGridMode === "bitcraft") return roundHex(r / 3, q / 3);
-  return roundHex((q + 2 * r) / 6, (q - r) / 6);
+  const { flatScale } = largeGrids[largeGridMode];
+  if (!flatScale) return roundHex(r / 3, q / 3);
+  return roundHex((q + 2 * r) / (6 * flatScale), (q - r) / (6 * flatScale));
 }
 
 function showCursor(tile) {
