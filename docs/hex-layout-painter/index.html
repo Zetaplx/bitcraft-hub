@@ -1095,6 +1095,18 @@ function captureSelection(anchor) {
   };
 }
 
+function deleteSelection() {
+  if (selection?.channel !== activeChannel() || !activeLayer.visible) return 0;
+  const { channel, ids } = selection;
+  const changed = new Map();
+  for (const id of ids) {
+    paintTile(channel, grids[channel.size].get(id), undefined, changed);
+  }
+  clearSelection();
+  commit([...changed.values()]);
+  return changed.size;
+}
+
 function copyRegion(cut = false) {
   const captured = captureSelection();
   if (!captured) return false;
@@ -1102,14 +1114,7 @@ function copyRegion(cut = false) {
     format: "hex-layout-selection", version: 1, ...captured
   };
   globalThis.navigator?.clipboard?.writeText(JSON.stringify(regionClipboard))?.catch(() => {});
-  if (cut) {
-    const changed = new Map();
-    for (const id of selection.ids) {
-      paintTile(selection.channel, grids[captured.size].get(id), undefined, changed);
-    }
-    clearSelection();
-    commit([...changed.values()]);
-  }
+  if (cut) deleteSelection();
   instructions.textContent = (cut ? "Cut " : "Copied ") + captured.cells.length + " hexes. Use Ctrl+V to place them.";
   return true;
 }
@@ -1368,7 +1373,7 @@ function chooseTool(next) {
     circle: "Drag from the center to the edge to draw a hex ring.",
     fill: "Click to fill connected hexes of the same color on the active layer and grid.",
     select: "Drag around painted hexes to select them. Then drag the selection to move it.",
-    move: "Drag to move. While dragging, Q rotates 60° counterclockwise and E rotates clockwise."
+    move: "Drag to move. Q and E rotate the selection. Press Delete to remove the selected hexes."
   };
   toolMenuLabel.textContent = tool === "brush" && activeBrush ? "Stamp" : tool[0].toUpperCase() + tool.slice(1);
   const guidance = tool === "brush" && activeBrush
@@ -1838,7 +1843,13 @@ document.addEventListener("keydown", event => {
     event.preventDefault();
     chooseTool(toolShortcuts[pressed]);
   } else if (!event.shiftKey && !event.repeat) {
-    if (pressed === "h") {
+    if (pressed === "delete") {
+      const deleted = deleteSelection();
+      if (deleted) {
+        event.preventDefault();
+        instructions.textContent = "Deleted " + deleted + (deleted === 1 ? " hex." : " hexes.");
+      }
+    } else if (pressed === "h") {
       event.preventDefault();
       toggleLayerType();
     } else if (pressed === "g") {
