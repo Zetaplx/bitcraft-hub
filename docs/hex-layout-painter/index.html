@@ -28,6 +28,8 @@ aside[data-docked=false]{position:sticky;top:0;z-index:5;align-self:start}
 .board-size{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .board-size label{display:grid;font-size:.81rem;gap:4px}
 .board-size input{width:100%;border:1px solid var(--border);border-radius:5px;padding:4px 6px;background:var(--paper);color:var(--ink)}
+.grid-geometry{display:grid;gap:4px;margin-top:8px;font-size:.81rem}
+.grid-geometry select{width:100%;border:1px solid var(--border);border-radius:5px;padding:4px 6px;background:var(--paper);color:var(--ink);font:inherit}
 .layer-name{display:flex;gap:6px;margin:8px 0 0}
 .layer-name input{min-width:0;flex:1;border:1px solid var(--border);border-radius:5px;padding:4px 6px;background:var(--paper);color:var(--ink);font:inherit}
 h2{margin:0 0 8px;font-size:.86rem}
@@ -133,6 +135,13 @@ aside[data-docked=true] .toolbar-end{margin-left:auto}
 <button type="button" data-layer="large" aria-pressed="true">Large hex</button>
 <button type="button" data-layer="small" aria-pressed="false">Small hex</button>
 </div>
+<label class="grid-geometry">Large hex geometry
+<select id="large-grid-mode">
+<option value="bitcraft">BitCraft (point-up)</option>
+<option value="flat">Original (flat-top)</option>
+</select>
+</label>
+<p id="grid-status" class="readout" role="status" hidden></p>
 </section>
 <section>
 <h2 class="size-label">Layers <kbd title="Switch layer type with H, or press Tab on the canvas">H / Tab</kbd></h2>
@@ -282,7 +291,13 @@ const storageKey = "hex-layout-painter-v1";
 const width = 1000;
 const height = 660;
 const smallRadius = 16;
-const largeRadius = 2 * Math.sqrt(3) * smallRadius;
+const largeGrids = {
+  bitcraft: { radius: 3 * smallRadius, rotation: -30 },
+  flat: { radius: 2 * Math.sqrt(3) * smallRadius, rotation: 0 }
+};
+let largeGridMode = "bitcraft";
+const gridModeInput = document.getElementById("large-grid-mode");
+const gridStatus = document.getElementById("grid-status");
 const palette = {
   White: "#f1f3ee", Silver: "#b7c1c4", Slate: "#647585", Charcoal: "#292f3a", Black: "#141820",
   Rose: "#ed91ae", Red: "#dc635f", Coral: "#f48872", Orange: "#e3914a", Amber: "#efbc50",
@@ -411,15 +426,12 @@ function parseColor(value) {
   return typeof value === "string" && /^#[a-f0-9]{6}$/i.test(value) ? value.toLowerCase() : undefined;
 }
 
-function toSmall(which, q, r) {
-  return which === "small" ? { q, r } : { q: 2 * q + 4 * r, r: 2 * q - 2 * r };
-}
-
-function center(which, q, r) {
-  const small = toSmall(which, q, r);
+function center(which, q, r, mode = largeGridMode) {
+  // Use small-grid coordinates for both lattices. Both large grids use the same axial handedness.
+  if (which === "large") [q, r] = mode === "bitcraft" ? [3 * r, 3 * q] : [2 * q + 4 * r, 2 * q - 2 * r];
   return {
-    x: width / 2 + Math.sqrt(3) * smallRadius * (small.q + small.r / 2),
-    y: height / 2 + 1.5 * smallRadius * small.r
+    x: width / 2 + Math.sqrt(3) * smallRadius * (q + r / 2),
+    y: height / 2 + 1.5 * smallRadius * r
   };
 }
 
@@ -469,9 +481,20 @@ function growBoard(nextWidth, nextHeight) {
   board.bottom = (height + actualHeight) / 2;
   const extent = Math.ceil(actualWidth / (2 * Math.sqrt(3) * smallRadius) + actualHeight / (3 * smallRadius)) + 3;
   buildGrid("small", extent, smallRadius, -30);
-  buildGrid("large", Math.ceil(extent / 2), largeRadius, 0);
+  const { radius, rotation } = largeGrids[largeGridMode];
+  buildGrid("large", Math.ceil(extent / 2), radius, rotation);
   boardWidth.min = boardWidth.value = actualWidth;
   boardHeight.min = boardHeight.value = actualHeight;
+}
+
+function setLargeGridMode(mode) {
+  if (mode === largeGridMode) return;
+  largeGridMode = mode;
+  gridModeInput.value = mode;
+  grids.large.clear();
+  document.getElementById("large-lines").replaceChildren();
+  const area = getBoardSize();
+  growBoard(area.width, area.height);
 }
 
 function roundHex(q, r) {
@@ -489,7 +512,9 @@ function roundHex(q, r) {
 function tileAt(point, which) {
   const r = (point.y - height / 2) / (1.5 * smallRadius);
   const q = (point.x - width / 2) / (Math.sqrt(3) * smallRadius) - r / 2;
-  return which === "small" ? roundHex(q, r) : roundHex((q + 2 * r) / 6, (q - r) / 6);
+  if (which === "small") return roundHex(q, r);
+  if (largeGridMode === "bitcraft") return roundHex(r / 3, q / 3);
+  return roundHex((q + 2 * r) / 6, (q - r) / 6);
 }
 
 function showCursor(tile) {
@@ -585,7 +610,20 @@ function toggleLayerType() {
 }
 
 function applyStack(snapshot) {
+  const gridChanged = largeGridMode !== snapshot.largeGridMode;
+  setLargeGridMode(snapshot.largeGridMode);
   layers = snapshot.layers;
+  if (gridChanged) {
+    for (const item of layers) {
+      for (const [id, fill] of item.large.fills) {
+        fill.setAttribute("points", grids.large.get(id).points);
+      }
+    }
+    clearSelection();
+    hoveredTile = null;
+    chooseTool(tool);
+    chooseLayer(layer);
+  }
   customColors = snapshot.customColors;
   savedBrushes = snapshot.brushes;
   const modeChanged = stampColorMode !== snapshot.stampColorMode;
@@ -598,9 +636,41 @@ function applyStack(snapshot) {
   if ((removedBrush || modeChanged) && tool === "brush") chooseTool(tool);
 }
 
-function changeStack(next, active, nextColors = customColors, nextBrushes = savedBrushes, nextStampMode = stampColorMode) {
-  const before = { layers, active: activeLayer, customColors, brushes: savedBrushes, stampColorMode };
-  const after = { layers: next, active, customColors: nextColors, brushes: nextBrushes, stampColorMode: nextStampMode };
+function stackSnapshot() {
+  return { layers, active: activeLayer, customColors, brushes: savedBrushes, stampColorMode, largeGridMode };
+}
+
+function changeStack(next, active, nextColors = customColors, nextBrushes = savedBrushes, nextStampMode = stampColorMode,
+    before = stackSnapshot()) {
+  const after = { layers: next, active, customColors: nextColors, brushes: nextBrushes,
+    stampColorMode: nextStampMode, largeGridMode };
+  applyStack(after);
+  commit([{ before, after }]);
+}
+
+function switchLargeGrid(mode) {
+  gridStatus.hidden = true;
+  if (stroke || pan || mode === largeGridMode) {
+    gridModeInput.value = largeGridMode;
+    return;
+  }
+  const area = getBoardSize();
+  const radius = largeGrids[mode].radius;
+  for (const item of layers) {
+    for (const id of item.large.tiles.keys()) {
+      const [q, r] = id.split(",").map(Number);
+      const { x, y } = center("large", q, r, mode);
+      if (Math.abs(x - width / 2) > area.width / 2 + radius ||
+          Math.abs(y - height / 2) > area.height / 2 + radius) {
+        gridModeInput.value = largeGridMode;
+        gridStatus.textContent = "Expand the editable area to fit the painted large hexes on this grid.";
+        gridStatus.hidden = false;
+        return;
+      }
+    }
+  }
+  const before = stackSnapshot();
+  const after = { ...before, largeGridMode: mode };
   applyStack(after);
   commit([{ before, after }]);
 }
@@ -697,13 +767,15 @@ function load() {
     dock = saved?.docked === true;
     if (saved?.format === "hex-layout-painter") {
       const decoded = decodeLayout(saved);
+      setLargeGridMode(decoded.largeGridMode);
       growBoard(decoded.board.width, decoded.board.height);
       layers = materializeLayers(decoded.layers);
       activeLayer = layers[decoded.active];
       customColors = decoded.customColors;
       savedBrushes = decoded.brushes;
       stampColorMode = decoded.stampColorMode;
-    } else {
+    } else if (saved) {
+      setLargeGridMode("flat");
       for (const item of layers) {
         for (const size of sizes) {
           const field = item.type === "highlight" ? size + "-highlight" : size;
@@ -1306,7 +1378,8 @@ function layoutData() {
     .sort(([aq, ar], [bq, br]) => ar - br || aq - bq);
   return {
     format: "hex-layout-painter",
-    version: 2,
+    version: 3,
+    largeGridMode,
     board: getBoardSize(),
     active: layers.indexOf(activeLayer),
     customColors,
@@ -1321,10 +1394,12 @@ function exportLayout() {
 }
 
 function decodeLayout(layout) {
-  if (layout?.format !== "hex-layout-painter" || ![1, 2].includes(layout.version)) {
+  if (layout?.format !== "hex-layout-painter" || ![1, 2, 3].includes(layout.version)) {
     throw new Error("Unsupported layout format");
   }
   const old = layout.version === 1;
+  const mode = layout.version === 3 ? layout.largeGridMode : "flat";
+  if (!Object.hasOwn(largeGrids, mode)) throw new Error("Invalid large hex geometry");
   const area = old ? getBoardSize() : layout.board;
   const records = old ? [
     { ...layout.base, type: "base", name: "Base" },
@@ -1341,12 +1416,12 @@ function decodeLayout(layout) {
     for (const size of sizes) {
       if (!Array.isArray(item[size])) throw new Error("Missing hex grid");
       const seen = new Set();
-      const radius = size === "large" ? largeRadius : smallRadius;
+      const radius = size === "large" ? largeGrids[mode].radius : smallRadius;
       for (const tile of item[size]) {
         if (!Array.isArray(tile) || tile.length !== 3) throw new Error("Invalid tile");
         const [q, r, value] = tile;
         const id = key(q, r);
-        const { x, y } = center(size, q, r);
+        const { x, y } = center(size, q, r, mode);
         if (!Number.isInteger(q) || !Number.isInteger(r) || !parseColor(value) || seen.has(id) ||
             Math.abs(x - width / 2) > area.width / 2 + radius ||
             Math.abs(y - height / 2) > area.height / 2 + radius) throw new Error("Invalid tile");
@@ -1366,7 +1441,7 @@ function decodeLayout(layout) {
   const savedStampMode = layout.stampColorMode ?? "saved";
   if (!["saved", "palette"].includes(savedStampMode)) throw new Error("Invalid stamp color mode");
   return {
-    board: area, layers: records, active, stampColorMode: savedStampMode,
+    board: area, layers: records, active, stampColorMode: savedStampMode, largeGridMode: mode,
     customColors: savedColors ? savedColors.map(parseColor) : customColors,
     brushes: brushes.map(brush => ({
       name: brush.name, size: brush.size, cells: brush.cells.map(([q, r, value]) => [q, r, parseColor(value)])
@@ -1386,10 +1461,17 @@ function materializeLayers(records) {
 
 function importLayout(source) {
   const decoded = decodeLayout(JSON.parse(source));
+  const before = stackSnapshot();
+  setLargeGridMode(decoded.largeGridMode);
   growBoard(decoded.board.width, decoded.board.height);
   const next = materializeLayers(decoded.layers);
   const merged = new Map([...savedBrushes, ...decoded.brushes].map(brush => [JSON.stringify(brush), brush]));
-  changeStack(next, next[decoded.active], decoded.customColors, [...merged.values()], decoded.stampColorMode);
+  changeStack(next, next[decoded.active], decoded.customColors, [...merged.values()], decoded.stampColorMode, before);
+  if (before.largeGridMode !== largeGridMode) {
+    hoveredTile = null;
+    chooseTool(tool);
+    chooseLayer(layer);
+  }
 }
 
 map.addEventListener("pointerdown", event => {
@@ -1570,6 +1652,7 @@ map.addEventListener("keyup", event => {
 });
 
 for (const button of layerButtons) button.addEventListener("click", () => chooseLayer(button.dataset.layer));
+gridModeInput.addEventListener("change", () => switchLargeGrid(gridModeInput.value));
 for (const button of toolButtons) button.addEventListener("click", () => chooseTool(button.dataset.tool));
 for (const button of colorButtons) button.addEventListener("click", () => chooseColor(button.dataset.color));
 document.getElementById("add-base").addEventListener("click", () => addLayer("base"));
