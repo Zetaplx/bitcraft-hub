@@ -44,16 +44,17 @@ function countForYield(target, mean, variance, deviations) {
   return yieldFloor(count, mean, variance, deviations) >= target ? count : count + 1;
 }
 
-function optimizeOil(goal, model, confidence) {
+function optimizeOil(goal, model, confidence, chumOwned = 0) {
   const { lake, ocean, chumSeconds } = model;
-  const secondsPerChum = chumSeconds + ocean.activationSeconds;
+  const chumToCraft = (chum) => Math.max(0, chum - chumOwned);
+  const setupSeconds = (chum) => chumToCraft(chum) * chumSeconds + chum * ocean.activationSeconds;
   // Each mixed phase may fail at most 5%. The same lake filet roll determines
   // whether a higher-tier lakefish yields oil, so one bound covers both outputs.
   const reserve = confidence ? Math.sqrt(19) : 0;
   const lakeFishForOil = (oil, deviations) => countForYield(oil, lake.oil, lake.oilVariance, deviations);
   const oilFromOcean = (chum) => yieldFloor(chum, ocean.oil, ocean.variance, reserve);
   const lakeFishForFilets = (chum) => {
-    const filets = chum * filetsPerChum;
+    const filets = chumToCraft(chum) * filetsPerChum;
     return Math.min(filets, countForYield(filets, lake.filets, lake.filetVariance, reserve));
   };
   const lakeFishNeeded = (chum) => Math.max(
@@ -66,13 +67,14 @@ function optimizeOil(goal, model, confidence) {
     const remainingOil = Math.max(0, goal - lakeOil);
     const schoolShare = confidence ? chum : Math.min(chum, remainingOil / ocean.oil);
     const lakeProcessingSeconds = lakeFish * lake.filetSeconds;
-    const chumCraftingSeconds = chum * chumSeconds;
+    const newChum = chumToCraft(chum);
+    const chumCraftingSeconds = newChum * chumSeconds;
     const oceanProcessingSeconds = schoolShare * ocean.filetSeconds;
     const stationSeconds = lakeProcessingSeconds + chumCraftingSeconds + oceanProcessingSeconds;
     const lakeSeconds = lakeFish * lake.catchSeconds;
     const oceanSeconds = schoolShare * ocean.catchSeconds + chum * ocean.activationSeconds;
     return {
-      lakeFish, chum, lakeOil, remainingOil, schoolShare, lakeSeconds, oceanSeconds, stationSeconds,
+      lakeFish, chum, newChum, lakeOil, remainingOil, schoolShare, lakeSeconds, oceanSeconds, stationSeconds,
       lakeProcessingSeconds, chumCraftingSeconds, oceanProcessingSeconds,
       seconds: lakeSeconds + oceanSeconds + stationSeconds,
     };
@@ -84,8 +86,8 @@ function optimizeOil(goal, model, confidence) {
   const oceanSecondsPerSchool = ocean.catchSeconds + ocean.filetSeconds;
   const lakeFaster = lakeSecondsPerFish / lake.oil <= oceanSecondsPerSchool / ocean.oil;
   // In the average model, any mix costs at least the continuous lake-only
-  // time plus the first batch of chum. Account for up to one rounded lakefish.
-  if (!confidence && lakeFaster && goal / lake.oil * lakeSecondsPerFish + secondsPerChum >= best.seconds) {
+  // time plus the first school's setup. Account for up to one rounded lakefish.
+  if (!confidence && lakeFaster && goal / lake.oil * lakeSecondsPerFish + setupSeconds(1) >= best.seconds) {
     return { best, lakeOnly, searchLimited: false };
   }
 
@@ -118,19 +120,22 @@ function optimizeOil(goal, model, confidence) {
   }
 
   function relaxedSeconds(chum) {
-    const fishNeeded = Math.max(chum * filetsPerChum / lake.filets, (goal - chum * ocean.oil) / lake.oil);
-    if (lakeFaster && fishNeeded <= goal / lake.oil) return goal / lake.oil * lakeSecondsPerFish + chum * secondsPerChum;
+    const fishNeeded = Math.max(chumToCraft(chum) * filetsPerChum / lake.filets, (goal - chum * ocean.oil) / lake.oil);
+    if (lakeFaster && fishNeeded <= goal / lake.oil) return goal / lake.oil * lakeSecondsPerFish + setupSeconds(chum);
     const oilLeft = Math.max(0, goal - fishNeeded * lake.oil);
-    return fishNeeded * lakeSecondsPerFish + chum * secondsPerChum + oilLeft / ocean.oil * oceanSecondsPerSchool;
+    return fishNeeded * lakeSecondsPerFish + setupSeconds(chum) + oilLeft / ocean.oil * oceanSecondsPerSchool;
   }
 
-  const relaxedCrossover = goal / (ocean.oil + filetsPerChum / lake.filets * lake.oil);
+  const oilPerChumFilets = filetsPerChum / lake.filets * lake.oil;
+  const relaxedCrossover = Math.min(goal / ocean.oil,
+    (goal + chumOwned * oilPerChumFilets) / (ocean.oil + oilPerChumFilets));
   function lowerBound(first, last) {
     const crossing = Math.max(first, Math.min(last, relaxedCrossover));
-    const averageBound = Math.min(relaxedSeconds(first), relaxedSeconds(last), relaxedSeconds(crossing));
+    const inventoryBreak = Math.max(first, Math.min(last, chumOwned));
+    const averageBound = Math.min(relaxedSeconds(first), relaxedSeconds(last), relaxedSeconds(crossing), relaxedSeconds(inventoryBreak));
     if (!confidence) return averageBound;
     const fish = Math.max(lakeFishForFilets(first), lakeFishForOil(goal - oilFromOcean(last), reserve));
-    return Math.max(averageBound, fish * lakeSecondsPerFish + first * (secondsPerChum + oceanSecondsPerSchool));
+    return Math.max(averageBound, fish * lakeSecondsPerFish + setupSeconds(first) + first * oceanSecondsPerSchool);
   }
 
   consider(crossover);
@@ -151,6 +156,7 @@ function optimizeOil(goal, model, confidence) {
 
 const oilTier = byId("oil-tier");
 const oilTarget = byId("oil-target");
+const oilChumOwned = byId("oil-chum-owned");
 const oilBasis = byId("oil-basis");
 const stationTime = byId("oil-station-time");
 const stationPowerInput = byId("oil-station-power");
@@ -214,7 +220,7 @@ function formatOilTime(seconds) {
 function showStationWork(index, model, best, lakeOnly, stationPower) {
   const effortPerFish = filetEffort[index];
   const lakeEffort = best.lakeFish * effortPerFish;
-  const chumCraftEffort = best.chum * chumEffort[index];
+  const chumCraftEffort = best.newChum * chumEffort[index];
   const oceanEffort = best.schoolShare * model.ocean.regularFish * effortPerFish;
   show("oil-lake-effort", format(lakeEffort));
   show("oil-chum-effort", format(chumCraftEffort));
@@ -238,6 +244,7 @@ function updateFishOil() {
   const index = Number(oilTier.value);
   const tier = index + 1;
   const goal = oilTarget.valueAsNumber;
+  const chumOwned = oilChumOwned.value === "" && !oilChumOwned.validity.badInput ? 0 : oilChumOwned.valueAsNumber;
   const effectivePower = power.valueAsNumber;
   const seconds = speed.valueAsNumber;
   const stationSeconds = stationTime.valueAsNumber;
@@ -252,6 +259,10 @@ function updateFishOil() {
 
   if (!Number.isSafeInteger(goal) || goal < 1) {
     show("oil-comparison", "Enter a positive whole number of fish oil.");
+    return;
+  }
+  if (!Number.isSafeInteger(chumOwned) || chumOwned < 0) {
+    show("oil-comparison", "Enter a nonnegative whole number of chum.");
     return;
   }
   if (tier > maxTier) {
@@ -269,7 +280,7 @@ function updateFishOil() {
     show("oil-comparison", "Use a setup that can catch fish in both kinds of school.");
     return;
   }
-  const { best, lakeOnly, searchLimited } = optimizeOil(goal, model, confidence);
+  const { best, lakeOnly, searchLimited } = optimizeOil(goal, model, confidence, chumOwned);
   if (!best || !Number.isSafeInteger(best.lakeFish) || !Number.isFinite(best.seconds)) {
     show("oil-comparison", "This target is too large to calculate with the current setup.");
     return;
@@ -279,9 +290,10 @@ function updateFishOil() {
   const ocean = fishPresets.ocean[index];
   const lakeSchools = Math.ceil(best.lakeFish / model.lake.fishPerSchool);
   const lakeBait = lakeSchools * activation.lake.cost;
-  const totalBait = lakeBait + best.chum * baitPerChum;
+  const totalBait = lakeBait + best.newChum * baitPerChum;
   oilPlan.hidden = false;
-  show("oil-comparison", (best.chum ? "Lake, then ocean" : "Lake only") + " · "
+  const route = best.chum ? (best.lakeFish ? "Lake, then ocean" : "Ocean only") : "Lake only";
+  show("oil-comparison", route + " · "
     + formatOilTime(best.seconds) + " estimated · " + format(totalBait) + " bait at average catch");
   show("oil-lake-catch", "Catch and process " + format(best.lakeFish) + " " + lake.name + ".");
   show("oil-lake-time", formatOilTime(best.lakeSeconds));
@@ -290,6 +302,7 @@ function updateFishOil() {
   show("oil-filets", format(best.lakeFish * model.lake.filets));
   show("oil-lake-yield", format(best.lakeFish * model.lake.oil));
   lakeTransfer.onclick = () => planPresetCatch("lake", tier, best.lakeFish);
+  lakeTransfer.hidden = best.lakeFish === 0;
 
   const regular = format(best.schoolShare * model.ocean.regularFish);
   const fleeing = format(best.schoolShare * model.ocean.fleeingFish);
@@ -297,19 +310,21 @@ function updateFishOil() {
     ? "Expect " + regular + " " + ocean.name + (active ? " and " + fleeing + " fleeing fish." : ".")
     : "This plan uses no ocean fishing.");
   show("oil-chum", format(best.chum));
-  show("oil-chum-inputs", format(best.chum * filetsPerChum) + " filets + " + format(best.chum * baitPerChum) + " bait");
+  show("oil-chum-to-craft", format(best.newChum));
+  show("oil-chum-inputs", format(best.newChum * filetsPerChum) + " filets + " + format(best.newChum * baitPerChum) + " bait");
   show("oil-ocean-time", formatOilTime(best.oceanSeconds));
   show("oil-ocean-goal", (confidence ? format(best.remainingOil) + " budgeted" : format(best.remainingOil) + " expected"));
   showStationWork(index, model, best, lakeOnly, stationPower);
   const baseline = best.chum ? " Lake only would take about " + formatOilTime(lakeOnly.seconds) + "." : "";
   const adjustment = confidence
     ? "The 90% bound applies after you catch the planned lakefish. It budgets full ocean schools."
-    : best.chum ? "Check your actual filets and oil before crafting chum. Fish the lake longer if you come up short on filets."
+    : best.newChum ? "Check your actual filets and oil before crafting chum. Fish the lake longer if you come up short on filets."
+      : best.chum ? "Check your actual oil before activating another ocean school."
       : "Check your oil after processing. Catch more lakefish if you come up short.";
   show("oil-plan-note", adjustment + baseline
     + (searchLimited ? " For this target the search checked a limited range of candidate plans." : ""));
 }
 
 [oilTier, oilBasis, rod, oceanMode, oilOceanMode].forEach((input) => input.addEventListener("change", updateFishOil));
-[oilTarget, stationTime, stationPowerInput, power, speed].forEach((input) => input.addEventListener("input", updateFishOil));
+[oilTarget, oilChumOwned, stationTime, stationPowerInput, power, speed].forEach((input) => input.addEventListener("input", updateFishOil));
 updateFishOil();

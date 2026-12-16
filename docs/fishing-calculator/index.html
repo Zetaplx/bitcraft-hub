@@ -92,7 +92,7 @@
     </div>
     <section class="panel goal oil" aria-labelledby="oil-heading">
       <h2 id="oil-heading">Fish Oil Optimizer</h2>
-      <div class="pair oil-inputs">
+      <div class="pair oil-inputs oil-inventory-inputs">
         <div>
           <label for="oil-tier">Oil tier</label>
           <select id="oil-tier"></select>
@@ -100,6 +100,10 @@
         <div>
           <label for="oil-target">Target fish oil</label>
           <input id="oil-target" type="number" min="1" step="1" value="100">
+        </div>
+        <div>
+          <label for="oil-chum-owned">Matching-tier chum on hand</label>
+          <input id="oil-chum-owned" type="number" min="0" step="1" value="0">
         </div>
         <div>
           <label for="oil-basis">Planning basis</label>
@@ -126,7 +130,7 @@
           <input id="oil-station-power" type="number" min="0" step="any" placeholder="Use fishing power">
         </div>
       </div>
-      <p class="hint">Starts with matching bait and zero fish, filets, oil, or chum. Uses the effective power and swing time from Fishing setup.</p>
+      <p class="hint">The plan uses your matching-tier chum before crafting more. It starts with matching bait and zero fish, filets, or oil. Uses the effective power and swing time from Fishing setup.</p>
       <p class="oil-summary" id="oil-comparison" role="status"></p>
       <div class="oil-routes" id="oil-plan">
         <section class="oil-route" aria-labelledby="oil-lake-heading">
@@ -145,7 +149,8 @@
           <h3 id="oil-ocean-heading">Chum and ocean fishing</h3>
           <p id="oil-ocean-catch"></p>
           <dl class="goal-results">
-            <div><dt>Chum to craft and use</dt><dd id="oil-chum">—</dd></div>
+            <div><dt>Chum to use</dt><dd id="oil-chum">—</dd></div>
+            <div><dt>Chum to craft</dt><dd id="oil-chum-to-craft">—</dd></div>
             <div><dt>Filets and bait for chum</dt><dd id="oil-chum-inputs">—</dd></div>
             <div><dt>Fishing time</dt><dd id="oil-ocean-time">—</dd></div>
             <div><dt>Oil still needed after lake fishing</dt><dd id="oil-ocean-goal">—</dd></div>
