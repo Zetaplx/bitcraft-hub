@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bitcraft Rarity Planner</title>
+<style>
+:root{color-scheme:dark;--bg:#101719;--panel:#192224;--border:#344245;--ink:#f3f1e7;--muted:#a8b4ae;--gold:#ebc781;--green:#92d3b1;--common:#c0c8cb;--uncommon:#8cdb95;--rare:#89baf8;--epic:#c3a4f5;--legendary:#f0bc73;--mythic:#ff9099}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#253632 0,transparent 52%),var(--bg);font:16px/1.5 system-ui,-apple-system,sans-serif;color:var(--ink)}main{max-width:1120px;margin:auto;padding:42px 24px 64px}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.045em;margin:0 0 9px;font-weight:760}h2{font-size:20px;margin:0 0 14px}p{margin:0;color:var(--muted)}.intro{margin-bottom:26px}.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start}.panel{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:20px}.controls{display:grid;gap:19px}label{display:block;font-size:14px;font-weight:650;margin-bottom:7px;color:#d7dfd7}input,select,button{font:inherit}input,select{background:#11191b;color:var(--ink);border:1px solid #455455;border-radius:8px;padding:10px 12px;width:100%;min-width:0;outline:none}select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23b9c8bf' stroke-width='1.7'/%3E%3C/svg%3E");background-position:right 12px center;background-repeat:no-repeat;padding-right:32px}input:focus,select:focus,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}input[type=range]{padding:0;accent-color:var(--gold);background:none;border:none;cursor:pointer}.confidence{display:grid;grid-template-columns:1fr 85px;gap:10px;align-items:center}.note{font-size:13px;color:var(--muted);margin-top:7px}.odds{border-top:1px solid var(--border);padding-top:14px}summary{cursor:pointer;font-weight:650;color:var(--gold);font-size:14px}.odds-grid{display:grid;grid-template-columns:1fr 98px;gap:8px;align-items:center;margin-top:13px}.odds-grid label{margin:0}.odds-grid input{padding:7px 8px}.reset{background:none;border:1px solid var(--border);border-radius:7px;padding:6px 12px;color:var(--muted);cursor:pointer;margin-top:12px;font-size:13px}.reset:hover{border-color:var(--gold);color:var(--gold)}.result{display:grid;gap:16px}.summary{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{background:#111a1b;border:1px solid var(--border);border-radius:10px;padding:17px}.metric small{display:block;color:var(--muted);font-size:13px}.metric strong{display:block;font-size:clamp(23px,3.5vw,32px);letter-spacing:-.035em;margin:6px 0 2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.metric .sub{font-size:13px;color:var(--muted)}.accent{color:var(--green)}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:530px;font-variant-numeric:tabular-nums}th,td{padding:12px 8px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}th:first-child,td:first-child{text-align:left;padding-left:0}td{font-size:15px}tbody tr:last-child td{border:0}.rarity{font-weight:650}.tier{display:block;font-size:12px;color:var(--muted)}.count{font-weight:750;color:var(--ink)}.material table{min-width:530px}.material h2{margin-bottom:4px}.method{padding:13px 14px;background:#202c29;border-left:3px solid var(--green);border-radius:5px;font-size:14px;color:#cfdfd5}.method p{color:inherit}.error{color:#ffaeae;display:none;background:#321f21;border:1px solid #734449;border-radius:8px;padding:12px}.total td{font-weight:750;border-top:1px solid var(--border)}.recipe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:15px}.recipe input{padding:8px}.recipe label{font-size:12px}.heading-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.copy{background:transparent;border:1px solid #54635e;border-radius:7px;color:var(--gold);font-size:13px;cursor:pointer;padding:6px 10px;white-space:nowrap}.copy:hover{background:#27352e}footer{color:var(--muted);font-size:13px;margin-top:19px}@media(max-width:800px){main{padding:24px 14px 40px}.grid{grid-template-columns:1fr}.controls{gap:13px}.panel{padding:16px}.summary{gap:8px}.metric{padding:12px}.recipe label{font-size:11px}.heading-row h2{font-size:18px}}
+</style></head><body>
+<main><header class="intro"><h1>Bitcraft Rarity Planner</h1><p>Craft at the earliest possible tier. Scrap failed rarity upgrades.</p></header>
+<div class="grid"><section class="panel controls" aria-label="Calculator inputs"><h2>Crafting target</h2>
+<div><label for="mode">Calculation mode</label><select id="mode"><option value="target">Plan for a target probability</option><option value="fixed">I have a fixed number of T1 items</option></select></div>
+<div id="fixed-input" hidden><label for="fixed" id="fixed-label">Starting T1 items</label><input id="fixed" type="number" min="1" max="1000000000" step="1" value="1000"></div>
+<div><label for="rarity">Target rarity</label><select id="rarity"><option value="0">Common · T1</option><option value="1">Uncommon · T2</option><option value="2">Rare · T3</option><option value="3" selected>Epic · T4</option><option value="4">Legendary · T5</option><option value="5">Mythic · T6</option></select></div>
+<div><label for="quantity" id="quantity-label">Desired final items (n)</label><input id="quantity" type="number" min="1" max="1000000" step="1" value="1"></div>
+<div><label for="confidence" id="confidence-label">Overall success probability (%)</label><div class="confidence"><input id="slider" type="range" min="1" max="99.9" step="0.1" value="90" aria-label="Overall probability slider"><input id="confidence" type="number" min="0.01" max="99.9999" step="any" value="90"></div></div>
+<details class="odds"><summary>Rarity upgrade odds</summary><div class="odds-grid" id="odds"></div><p class="note">Defaults use the 30%, 15%, 7.5%, 3.75%, 1.875% model discussed earlier. Verify against in-game odds and edit if needed.</p><button class="reset" id="reset" type="button">Reset odds</button></details>
+<details class="odds" open><summary>Materials per craft</summary><div style="margin-top:12px"><label for="preset">Equipment recipe preset</label><select id="preset"></select></div><div class="recipe" id="recipe"></div><p class="note" id="recipe-note"></p><button class="reset" id="reset-recipe" type="button">Reset recipe</button><p class="note">Recipe quantities are editable. Sources: <a style="color:var(--gold)" href="https://bitjita.com/items/1050001" target="_blank" rel="noopener noreferrer">ingots &amp; weapons</a>, <a style="color:var(--gold)" href="https://bitjita.com/items/1090002" target="_blank" rel="noopener noreferrer">woven</a>, <a style="color:var(--gold)" href="https://bitcraft.wiki.gg/wiki/Rough_Leather" target="_blank" rel="noopener noreferrer">leather</a>.</p></details>
+</section>
+<section class="result" aria-live="polite"><div id="error" class="error" role="alert"></div>
+<section class="panel"><div class="heading-row"><h2 id="target-title">Your crafting budget</h2><button class="copy" id="copy" type="button">Copy plan</button></div><div class="summary"><div class="metric"><small id="starting-label">Starting T1 items</small><strong id="starting">—</strong><div class="sub" id="total"></div></div><div class="metric"><small id="probability-label">Target success probability</small><strong class="accent" id="achieved">—</strong><div class="sub" id="stage"></div></div></div>
+<div class="table-wrap" style="margin-top:15px"><table><thead><tr><th>Tier / rarity</th><th id="craft-heading">Craft budget</th><th id="keep-heading">Keep at least</th><th>Upgrade odds</th><th id="reserve-heading" hidden>Reserve crafts</th></tr></thead><tbody id="rows"></tbody></table></div><div class="method"><p id="method"></p></div></section>
+<section class="panel material"><h2>Material stockpile</h2><p class="note" id="material-note">Budget per tier, before any salvaging or refunds.</p><div class="table-wrap"><table><thead><tr><th>Tier</th><th>Metal</th><th>Wood</th><th>Rope</th><th>Leather</th><th>Cloth</th></tr></thead><tbody id="materials"></tbody></table></div></section>
+</section></div>
+<footer>Exact binomial tails, inverted by integer binary search. Common T1 is assumed guaranteed; failed upgrades are discarded. No same-tier reforging or scrap recovery. Equal stage confidence is conservative and may not be the cheapest allocation. Recipes use matching-tier materials; standard gear patterns are based on T1 and available upgrade recipes.</footer></main>
+<script>
+// Binomial survival probability via the regularized incomplete beta function.
+function logGamma(z) {
+  const p=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];
+  if(z<0.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z);
+  z-=1;let x=0.99999999999980993;
+  for(let i=0;i<p.length;i++)x+=p[i]/(z+i+1);
+  const t=z+7.5;
+  return 0.9189385332046727+(z+0.5)*Math.log(t)-t+Math.log(x);
+}
+function betaCF(a,b,x){
+  const tiny=1e-300, eps=3e-13;
+  let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap;
+  if(Math.abs(d)<tiny)d=tiny;d=1/d;let h=d;
+  for(let m=1;m<=10000;m++){
+    let m2=2*m,aa=m*(b-m)*x/((qam+m2)*(a+m2));
+    d=1+aa*d;if(Math.abs(d)<tiny)d=tiny;c=1+aa/c;if(Math.abs(c)<tiny)c=tiny;d=1/d;h*=d*c;
+    aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2));
+    d=1+aa*d;if(Math.abs(d)<tiny)d=tiny;c=1+aa/c;if(Math.abs(c)<tiny)c=tiny;d=1/d;let delta=d*c;h*=delta;
+    if(Math.abs(delta-1)<eps)return h;
+  }
+  throw Error('Probability calculation did not converge. Try a smaller target.');
+}
+function binomTail(m,n,q){
+  if(n<=0)return 1;if(m<n||q===0)return 0;if(q===1)return 1;
+  if(n===1)return -Math.expm1(m*Math.log1p(-q));
+  const a=n,b=m-n+1,x=q;
+  const bt=Math.exp(logGamma(a+b)-logGamma(a)-logGamma(b)+a*Math.log(x)+b*Math.log1p(-x));
+  const result=x<(a+1)/(a+b+2)?bt*betaCF(a,b,x)/a:1-bt*betaCF(b,a,1-x)/b;
+  return Math.max(0,Math.min(1,result));
+}
+const MAX_ROLLS=1e9;
+function required(n,q,p){
+  if(q===1)return n;
+  let lo=n-1,hi=Math.max(n,Math.min(MAX_ROLLS,Math.ceil(n/q)));
+  if(n>MAX_ROLLS)throw Error('Budget exceeds one billion crafts. Try a smaller target or larger rarity odds.');
+  while(binomTail(hi,n,q)<p){
+    if(hi>=MAX_ROLLS)throw Error('Budget exceeds one billion crafts. Try a smaller target or larger rarity odds.');
+    lo=hi;hi=Math.min(MAX_ROLLS,hi*2);
+  }
+  while(hi-lo>1){
+    const mid=Math.floor((hi+lo)/2);
+    if(binomTail(mid,n,q)>=p)hi=mid;else lo=mid;
+  }
+  return hi;
+}
+function plan(target,n,p,odds){
+  const stageP=target===0?1:Math.pow(p,1/target);
+  let needed=n,rows=[],joint=1;
+  for(let i=target;i>=1;i--){
+    const q=odds[i-1],count=required(needed,q,stageP),actual=binomTail(count,needed,q);
+    rows.unshift({tier:i+1,rarity:i,count,needed,q,actual});joint*=actual;needed=count;
+  }
+  rows.unshift({tier:1,rarity:0,count:needed,needed,q:1,actual:1});
+  return {rows,joint,stageP};
+}
+if(typeof module!=='undefined')module.exports={binomTail,required,plan};
+
+</script><script>
+
+const names=['Common','Uncommon','Rare','Epic','Legendary','Mythic'],defaults=[30,15,7.5,3.75,1.875],mats=['Metal','Wood','Rope','Leather','Cloth'],$=id=>document.getElementById(id),fmt=new Intl.NumberFormat('en-US'),dec=new Intl.NumberFormat('en-US',{maximumFractionDigits:3}),pct=x=>x>0&&x<0.0000005?(x*100).toExponential(2)+'%':new Intl.NumberFormat('en-US',{style:'percent',minimumFractionDigits:1,maximumFractionDigits:4}).format(x);
+const presets={tools:{label:'Tools / hunting bow',v:[4,2,2,2,0]},weapons:{label:'Weapons (standard)',v:[5,1,1,1,0]},custom:{label:'Custom / manual',v:[4,2,2,2,0]}};
+const groups={
+ leather:[['Cap',[1,0,0,4,0]],['Shirt',[2,0,0,5,0]],['Leggings',[1,0,0,4,0]],['Gloves',[0,0,0,1,0]],['Belt',[0,0,0,2,0]],['Boots',[0,0,0,2,0]]],
+ cloth:[['Cap',[0,0,0,1,4]],['Shirt',[0,0,0,2,5]],['Shorts',[0,0,0,1,4]],['Gloves',[0,0,0,0,1]],['Belt',[0,0,0,0,2]],['Shoes',[0,0,0,0,2]]],
+ metal:[['Helm',[4,0,0,0,1]],['Armor',[5,0,0,0,2]],['Legguards',[4,0,0,0,1]],['Bracers',[1,0,0,0,0]],['Belt',[2,0,0,0,0]],['Boots',[2,0,0,0,0]]]
+};
+const groupLabels={leather:'Leather gear',cloth:'Cloth (woven) gear',metal:'Metal (plated) gear'};
+let opts='<option value="tools">Tools / hunting bow</option><option value="weapons">Weapons (standard)</option>';
+for(const [g,pieces] of Object.entries(groups)){
+ opts+='<optgroup label="'+groupLabels[g]+'">';
+ const total=Array(5).fill(0);
+ for(const [piece,v] of pieces){const key=g+'-'+piece.toLowerCase();presets[key]={label:groupLabels[g]+' — '+piece,v,slots:1};opts+='<option value="'+key+'">'+piece+'</option>';v.forEach((a,i)=>total[i]+=a);}
+ presets[g+'-set']={label:groupLabels[g]+' — full set',v:total,slots:6};opts+='<option value="'+g+'-set">Full set (6 pieces)</option></optgroup>';
+}
+opts+='<option value="custom">Custom / manual</option>';
+$('preset').innerHTML=opts;
+$('odds').innerHTML=defaults.map((v,i)=>'<label for="q'+i+'" style="color:var(--'+names[i+1].toLowerCase()+')">'+names[i+1]+' (%)</label><input id="q'+i+'" type="number" min="0.000001" max="100" step="any" value="'+v+'">').join('');
+$('recipe').innerHTML=mats.map((v,i)=>'<div><label for="m'+i+'">'+v+'</label><input id="m'+i+'" type="number" min="0" max="1000000" step="1" value="'+presets.tools.v[i]+'"></div>').join('');
+function applyPreset(){const pre=presets[$('preset').value];pre.v.forEach((v,i)=>$('m'+i).value=v);render();}
+function upperQuantile(m,q,p){
+ if(q===0)return 0;if(q===1)return m;
+ let lo=-1,hi=m;
+ while(hi-lo>1){const mid=Math.floor((hi+lo)/2);if(1-binomTail(m,mid+1,q)>=p)hi=mid;else lo=mid;}
+ return hi;
+}
+// Carry every optimal survivor forward. For full sets stockpile the same count for each distinct slot.
+function forecast(target,m,n,p,odds,slots){
+ let rows=[],q=1;
+ const marginalP=1-(1-p)/Math.max(1,(target-1)*slots);
+ for(let i=0;i<=target;i++){
+  const before=q;
+  const count=m*before;
+  const reserve=i<2?m:upperQuantile(m,before,marginalP);
+  if(i>0)q*=odds[i-1];
+  rows.push({tier:i+1,rarity:i,count,needed:m*q,q:i===0?1:odds[i-1],reserve});
+ }
+ return {rows,chance:Math.pow(binomTail(m,n,q),slots),expected:m*q};
+}
+let copyText='';
+function render(){
+ try{
+ const target=Number($('rarity').value),n=Number($('quantity').value),p=Number($('confidence').value)/100,odds=defaults.map((_,i)=>Number($('q'+i).value)/100),recipe=mats.map((_,i)=>Number($('m'+i).value)),pre=presets[$('preset').value],slots=pre.slots||1,fixed=$('mode').value==='fixed',m=Number($('fixed').value);
+ $('fixed-input').hidden=!fixed;$('quantity-label').textContent=slots===6?'Desired complete sets (n)':'Desired final items (n)';
+ $('fixed-label').textContent=slots===6?'Starting T1 items per armor slot':'Starting T1 items';
+ $('confidence-label').textContent=fixed?'Material reserve confidence (%)':'Overall success probability (%)';
+ $('recipe-note').textContent=(slots===6?'Recipe totals for one of each of the six pieces. ':'Recipe for one item. ')+'Applied at every tier; upgrade also consumes the preceding-tier item. Fields stay editable.'+($('preset').value==='weapons'?' Includes shortsword, claymore, mace, daggers, spear & shield and crossbow. Hunting bows use the Tools recipe.':'');
+ if(!Number.isInteger(n)||n<1||n>1e6)throw Error('Enter a whole number of desired items or sets between 1 and 1,000,000.');
+ if(!(p>0&&p<1))throw Error('Confidence must be greater than 0% and less than 100%.');
+ if(fixed&&(!Number.isInteger(m)||m<1||m>1e9))throw Error('Enter between 1 and 1,000,000,000 starting items per slot.');
+ if(odds.slice(0,target).some(q=>!(q>0&&q<=1)))throw Error('Each relevant rarity upgrade chance must be greater than 0% and at most 100%.');
+ if(recipe.some((v,i)=>$('m'+i).value===''||!Number.isInteger(v)||v<0||v>1e6))throw Error('Enter nonnegative whole material quantities up to 1,000,000.');
+ const result=fixed?forecast(target,m,n,p,odds,slots):plan(target,n,Math.pow(p,1/slots),odds);
+ const {rows}=result,group=slots===6;
+ $('error').style.display='none';$('target-title').textContent=fmt.format(n)+' '+names[target]+' T'+(target+1)+(group?(n===1?' set':' sets'):(n===1?' item':' items'));
+ $('starting-label').textContent=group?'Starting T1 items per slot':'Starting T1 items';
+ $('starting').textContent=fmt.format(fixed?m:rows[0].count);
+ $('total').textContent=group?fmt.format(rows[0].count*slots)+' total T1 items (6 slots)':(fixed?'Fixed starting stock':fmt.format(rows.reduce((s,r)=>s+r.count,0))+' total crafts budgeted');
+ $('probability-label').textContent=fixed?'Chance of reaching target':'Target success probability';
+ $('achieved').textContent=pct(fixed?result.chance:p);
+ $('stage').textContent=fixed?(group?'All six slots must reach the target.':dec.format(result.expected)+' expected final items'):group?'Applies to every piece in the set.':'Minimum confidence requested';
+ $('craft-heading').textContent=(fixed?'Expected crafts':'Craft budget')+(group?' / slot':'');
+ $('keep-heading').textContent=(fixed?'Expected kept':'Keep at least')+(group?' / slot':'');
+ $('reserve-heading').hidden=!fixed;$('reserve-heading').textContent='Reserve'+(group?' / slot':'');
+ $('rows').innerHTML=rows.map(r=>'<tr><td><span class="tier">Tier '+r.tier+'</span><span class="rarity" style="color:var(--'+names[r.rarity].toLowerCase()+')">'+names[r.rarity]+'</span></td><td class="count">'+(fixed?dec:fmt).format(r.count)+'</td><td>'+(fixed?dec:fmt).format(r.needed)+'</td><td>'+(r.tier===1?'Guaranteed':pct(r.q))+'</td>'+(fixed?'<td>'+fmt.format(r.reserve)+'</td>':'')+'</tr>').join('');
+ $('materials').innerHTML=rows.map(r=>'<tr><td>T'+r.tier+(fixed&&r.tier===1?' (if crafting)':'')+'</td>'+recipe.map(v=>'<td>'+fmt.format(v*(fixed?r.reserve:r.count))+'</td>').join('')+'</tr>').join('');
+ $('material-note').textContent=fixed?'Reserve stockpile per tier (including T1 only if you need to craft it). Reserve confidence covers all future tiers and armor slots; unused materials can be held back.':'Budget per tier, before salvaging or refunds.'+(group?' Includes all six distinct pieces.':'');
+ $('method').textContent=fixed?'All optimal survivors are upgraded. Chance is calculated from the exact binomial probability across the chain'+(group?' for every distinct armor slot':'')+', assuming sufficient materials to upgrade them. Expected counts are averages; the reserve is a conservative '+pct(p)+' stockpile for all survivors across all tiers'+(group?' and slots':'')+'.':target===0?'Craft the requested Common T1 items. No rarity rolls required.':'Split confidence equally across '+(target*slots)+' rarity '+(group?'transitions and armor slots':'transitions')+'. The budget achieves at least the requested probability. Scrap non-optimal rolls and stop each stage once its keep target is reached.'+(group?' Make the listed number of each of the six pieces.':'');
+ copyText=$('target-title').textContent+' | '+pre.label+' | '+(fixed?'Calculated chance '+pct(result.chance):'Target '+pct(p))+'\n'+rows.map(r=>'T'+r.tier+' '+names[r.rarity]+': '+(fixed?'expected '+dec.format(r.count)+', reserve '+fmt.format(r.reserve):'craft up to '+fmt.format(r.count)+', keep '+fmt.format(r.needed))+(group?' per slot':'')+' | '+recipe.map((v,i)=>mats[i]+': '+fmt.format(v*(fixed?r.reserve:r.count))).join(', ')).join('\n');
+ $('copy').disabled=false;
+ }catch(e){$('error').textContent=e.message;$('error').style.display='block';$('target-title').textContent='Crafting budget unavailable';$('starting').textContent='—';$('total').textContent='';$('achieved').textContent='—';$('stage').textContent='';$('rows').innerHTML='';$('materials').innerHTML='';$('method').textContent='Change the inputs to calculate a valid plan.';$('copy').disabled=true;copyText='';}
+}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',()=>{if(el.id==='preset'){applyPreset();return;}if(el.id==='slider')$('confidence').value=el.value;else if(el.id==='confidence')$('slider').value=el.value;render()}));
+$('reset').addEventListener('click',()=>{defaults.forEach((v,i)=>$('q'+i).value=v);render()});
+$('reset-recipe').addEventListener('click',applyPreset);
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(copyText);$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy plan',1200)}catch{window.prompt('Copy your crafting plan:',copyText)}});
+render();
+</script></body></html>
